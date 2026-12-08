@@ -264,7 +264,9 @@ except Exception as e:
             else if (language == "powershell" || language == "ps1")
             {
                 extension = "ps1";
-                executable = "powershell";
+                // Windows PowerShell is 'powershell'; Linux/macOS PowerShell Core is 'pwsh'
+                // (same precedent as the python/python3 split above).
+                executable = OperatingSystem.IsWindows() ? "powershell" : "pwsh";
                 wrapperCode = $@"
 $context = [Console]::In.ReadToEnd() | ConvertFrom-Json
 function Execute($context) {{

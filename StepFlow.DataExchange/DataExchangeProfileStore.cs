@@ -144,11 +144,52 @@ public class DataExchangeProfileStore
         }
 
         var dir = !string.IsNullOrWhiteSpace(subProjectPath)
-            ? Path.Combine(_root, subProjectPath.Replace('/', Path.DirectorySeparatorChar), "data-exchange", id)
+            ? Path.Combine(_root, ResolveNodePathCase(subProjectPath), "data-exchange", id)
             : Path.Combine(_root, id);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "profile.json"), Serialize(profile));
         return id;
+    }
+
+    /// <summary>
+    /// Rewrites a node path to the casing it has on disk so saves land in the existing node
+    /// directory even when the caller's casing differs — Windows filesystems are case-insensitive,
+    /// Linux is not, and without this a differently-cased path would fork a duplicate node tree.
+    /// Segments with no existing match keep the caller's casing (Save creates them).
+    /// </summary>
+    private string ResolveNodePathCase(string nodePath)
+    {
+        var segments = nodePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var parts = new List<string>(segments.Length);
+        var current = _root;
+        var unresolved = false;
+
+        foreach (var seg in segments)
+        {
+            var match = unresolved || !Directory.Exists(current) ? null : FindChildDirectory(current, seg);
+            if (match == null)
+            {
+                unresolved = true;
+                parts.Add(seg);
+                continue;
+            }
+            parts.Add(Path.GetFileName(match));
+            current = match;
+        }
+        return string.Join(Path.DirectorySeparatorChar.ToString(), parts);
+    }
+
+    /// <summary>Case-insensitive child-directory lookup; an exact casing match wins over a differing one.</summary>
+    private static string? FindChildDirectory(string parent, string name)
+    {
+        string? fallback = null;
+        foreach (var dir in Directory.EnumerateDirectories(parent))
+        {
+            var child = Path.GetFileName(dir);
+            if (string.Equals(child, name, StringComparison.Ordinal)) return dir;
+            if (fallback == null && string.Equals(child, name, StringComparison.OrdinalIgnoreCase)) fallback = dir;
+        }
+        return fallback;
     }
 
     /// <summary>Removes the profile file and its now-empty {id} folder (never anything above).</summary>

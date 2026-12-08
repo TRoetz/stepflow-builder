@@ -61,7 +61,7 @@ namespace StepFunctionsApp.Controllers
             if (segments.Length < 1 || segments.Length > 3)
                 return BadRequest(new { error = "nodePath must be 'org', 'org/project' or 'org/project/sub'" });
             foreach (var seg in segments)
-                if (seg is "." or ".." || seg.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                if (seg is "." or ".." || seg.IndexOfAny(WorkspaceStore.InvalidNodeNameChars) >= 0)
                     return BadRequest(new { error = $"nodePath segment '{seg}' is not a valid workspace node name" });
 
             if (!_workspace.NodeExists(nodePath))

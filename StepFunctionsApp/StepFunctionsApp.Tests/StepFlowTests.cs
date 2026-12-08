@@ -186,11 +186,28 @@ namespace StepFunctionsApp.Tests
         [Fact]
         public async Task TestScriptExecution_PowerShell()
         {
+            // PowerShell is an external interpreter ('powershell' on Windows, 'pwsh' elsewhere);
+            // skip when it isn't installed so the suite stays green on hosts without it.
+            if (!HasExecutable(OperatingSystem.IsWindows() ? "powershell" : "pwsh")) return;
+
             var input = JObject.FromObject(new { baseVal = 100 });
             var script = "return [PSCustomObject]@{ result = $context.input.baseVal + 50 }";
 
             var result = await _scriptExecution.ExecuteScriptAsync("powershell", script, input);
             Assert.Equal(150, result["result"]?.Value<int>());
+        }
+
+        /// <summary>True when <paramref name="name"/> resolves to a file on PATH (Windows needs the .exe extension).</summary>
+        private static bool HasExecutable(string name)
+        {
+            var candidates = OperatingSystem.IsWindows() ? new[] { name + ".exe", name } : new[] { name };
+            foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+            {
+                if (dir.Length == 0) continue;
+                foreach (var candidate in candidates)
+                    if (File.Exists(Path.Combine(dir, candidate))) return true;
+            }
+            return false;
         }
 
         [Fact]

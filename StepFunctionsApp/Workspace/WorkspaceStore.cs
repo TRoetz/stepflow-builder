@@ -130,11 +130,27 @@ public class WorkspaceStore
         return targetPath;
     }
 
+    /// <summary>
+    /// Characters never allowed in node names or path segments, on any host OS.
+    /// <see cref="Path.GetInvalidFileNameChars"/> is host-dependent ('*' and '?' are legal file
+    /// characters on Linux), which would make workspace validation silently differ between a
+    /// Windows dev machine and a Linux deployment — so the Windows-invalid set (control chars +
+    /// <c>"* /:&lt;&gt;?\|</c>) is applied everywhere instead.
+    /// </summary>
+    public static readonly char[] InvalidNodeNameChars = BuildInvalidNodeNameChars();
+
+    private static char[] BuildInvalidNodeNameChars()
+    {
+        var chars = new List<char>(Enumerable.Range(0, 32).Select(i => (char)i)); // NUL..US control chars
+        chars.AddRange(new[] { '"', '*', '/', ':', '<', '>', '?', '\\', '|' });
+        return chars.Distinct().ToArray();
+    }
+
     private static void ValidateName(string? name)
     {
         var trimmed = (name ?? "").Trim();
-        if (trimmed.Length == 0 || trimmed is "." or ".." || trimmed.Contains('/') ||
-            trimmed.Any(Path.GetInvalidFileNameChars().Contains))
+        if (trimmed.Length == 0 || trimmed is "." or ".." ||
+            trimmed.IndexOfAny(InvalidNodeNameChars) >= 0)
             throw new InvalidOperationException($"Invalid node name '{name}'");
     }
 
