@@ -286,10 +286,18 @@ ConvertTo-Json $result -Depth 10 | Write-Output";
 
             try
             {
+                // Windows PowerShell refuses to load script files when the machine execution policy is
+                // Restricted/AllSigned. The engine generates these temp scripts itself, so bypass the
+                // policy for the child process only (-ExecutionPolicy is per-invocation, not machine-wide).
+                // Node/Python take the file as a bare argument.
+                var arguments = language is "powershell" or "ps1"
+                    ? $"-NoProfile -ExecutionPolicy Bypass -File \"{tempFilePath}\""
+                    : $"\"{tempFilePath}\"";
+
                 var startInfo = new ProcessStartInfo
                 {
                     FileName = executable,
-                    Arguments = $"\"{tempFilePath}\"",
+                    Arguments = arguments,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     RedirectStandardInput = true,
