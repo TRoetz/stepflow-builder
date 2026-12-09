@@ -186,15 +186,30 @@ npx vitest run --reporter=verbose  # detailed output
 | Parameter | Default | Description |
 |:----------|:--------|:------------|
 | `-TargetDir` | `C:\stepflow-builder` | Deployment location (must be outside the repo tree) |
+| `-Mode` | `Source` | `Source` = full working copy (compiles at the target); `Binary` = published runtimes only (nothing to compile, no Node.js or git at the target) |
 | `-Configuration` | `Both` | `Debug`, `Release`, or `Both` — backend, fake test host, and demo solution are built in each |
+| `-SelfContained` | off | Binary mode: bundle the win-x64 .NET runtime so the target needs no .NET install (~150 MB per app) |
 | `-Zip` | off | Also produce a ZIP in `deploy\` (source tree; `bin`/`obj`/`node_modules`/`dist` excluded, so it stays small) |
 | `-ZipPath` | auto | Explicit ZIP path |
 | `-SkipSmoke` | off | Skip the post-deploy backend smoke test (needs ports 5001/5101 free) |
 | `-Clean` | off | Delete the target directory before copying |
 
-The script runs preflight checks (SDK/Node present, ports free), ensures the `nupkgs\` feed, copies the source tree, builds, runs `npm install` + `vite build`, then smoke-tests by booting the backend from the deployment and requiring `GET /api/flows` = 200.
+The script runs preflight checks (SDK/Node present, ports free), ensures the `nupkgs\` feed, copies the source tree, builds, runs `npm install` + `vite build`, then smoke-tests by booting the backend from the deployment and requiring `GET /api/flows` = 200. Binary mode publishes instead of copying — see below.
 
-Start a deployment with its `start.ps1`: UI at `http://localhost:3001`, backend at `http://localhost:5001`, fake test APIs at `http://localhost:5095`. A ZIP is unpacked and run the same way — `start.ps1` installs and builds on first run.
+Start a source deployment with its `start.ps1`: UI at `http://localhost:3001`, backend at `http://localhost:5001`, fake test APIs at `http://localhost:5095`. A ZIP is unpacked and run the same way — `start.ps1` installs and builds on first run.
+
+### Binary mode (no compile, no git at the target)
+
+`-Mode Binary` publishes the apps instead of copying the source tree. The target receives ready-to-run executables — nothing is compiled there, and no Node.js or git repo is needed:
+
+```powershell
+.\deploy.ps1 -Mode Binary -TargetDir C:\stepflow-app
+.\deploy.ps1 -Mode Binary -TargetDir C:\stepflow-app -SelfContained -Zip
+```
+
+Layout: `app\` (backend + built UI, served by the backend at `/`), `fake-api\` (fake test APIs), `start-binary.ps1`. Start with `.\start-binary.ps1`: UI + API at `http://localhost:5001`, fake APIs at `http://localhost:5095`.
+
+Without `-SelfContained` the target needs the .NET 10 runtime; with it the win-x64 runtime is bundled (~150 MB per app, runs on any Windows x64 machine). The smoke test covers both: `GET /api/flows` = 200 and the UI root = 200.
 
 ---
 
