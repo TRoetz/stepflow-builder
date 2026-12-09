@@ -12,7 +12,7 @@
     <PackageReference Include="Jsonata.Net.Native.JsonNet" Version="3.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.5" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="4.8.0" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
     <PackageReference Include="RulesEngine" Version="6.0.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
@@ -22,7 +22,7 @@
     <PackageReference Include="DuckDB.NET.Data.Full" Version="1.0.2" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.2.0" />
     <PackageReference Include="StackExchange.Redis" Version="3.0.11" />
-    <PackageReference Include="SSH.NET" Version="2024.1.0" />
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\StepFlow.Asl\StepFlow.Asl.csproj" />
