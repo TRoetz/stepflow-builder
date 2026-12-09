@@ -8,7 +8,7 @@ as the published `.nupkg` artifacts via the local feed declared in [nuget.config
 ## Prerequisites
 
 - .NET SDK 10 (`net10.0`)
-- The packages at `C:\Source\stepflow-builder\nupkgs` (all v1.0.0)
+- The packages at the repo-root `nupkgs\` feed (all v1.0.0); rebuild with `dotnet pack <lib> -o nupkgs` if missing
 - All transitive dependencies are already in the global NuGet cache, so restore works offline
 
 ## Build & run
