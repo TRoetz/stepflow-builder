@@ -32,6 +32,7 @@ A professional node-based flow builder for designing [Amazon Step Functions](htt
 - [Tech Stack](#tech-stack)
 - [Prerequisites](#prerequisites)
 - [Getting Started](#getting-started)
+- [Deployment](#deployment)
 - [Using the App](#using-the-app)
 - [Schema System](#schema-schema)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
@@ -169,6 +170,31 @@ npx vitest run --reporter=verbose  # detailed output
 | `npm run lint` | Run ESLint |
 | `npm test` | Run Vitest in watch mode |
 | `npm run test:ui` | Run Vitest with UI reporter |
+
+---
+
+## Deployment
+
+`deploy.ps1` (repo root) deploys StepFlow Builder as a stand-alone copy to any location — a production folder, another machine, or a fresh checkout location:
+
+```powershell
+.\deploy.ps1                                          # -> C:\stepflow-builder, Debug + Release
+.\deploy.ps1 -TargetDir D:\stepflow -Configuration Release -Zip
+.\deploy.ps1 -TargetDir C:\stepflow-builder -Clean -Zip
+```
+
+| Parameter | Default | Description |
+|:----------|:--------|:------------|
+| `-TargetDir` | `C:\stepflow-builder` | Deployment location (must be outside the repo tree) |
+| `-Configuration` | `Both` | `Debug`, `Release`, or `Both` — backend, fake test host, and demo solution are built in each |
+| `-Zip` | off | Also produce a ZIP in `deploy\` (source tree; `bin`/`obj`/`node_modules`/`dist` excluded, so it stays small) |
+| `-ZipPath` | auto | Explicit ZIP path |
+| `-SkipSmoke` | off | Skip the post-deploy backend smoke test (needs ports 5001/5101 free) |
+| `-Clean` | off | Delete the target directory before copying |
+
+The script runs preflight checks (SDK/Node present, ports free), ensures the `nupkgs\` feed, copies the source tree, builds, runs `npm install` + `vite build`, then smoke-tests by booting the backend from the deployment and requiring `GET /api/flows` = 200.
+
+Start a deployment with its `start.ps1`: UI at `http://localhost:3001`, backend at `http://localhost:5001`, fake test APIs at `http://localhost:5095`. A ZIP is unpacked and run the same way — `start.ps1` installs and builds on first run.
 
 ---
 
