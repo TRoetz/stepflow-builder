@@ -98,6 +98,10 @@ Client configuration (Claude Desktop / VS Code Copilot / any MCP client):
 | `delete_rule` | `name` (string) | Removes the rule and unregisters it from its engine: `{ deleted: true\|false }` |
 | `export_solution` | `nodePath?`, `seedTables?` (comma-separated table names), `seedDomains?` (comma-separated EAV domains), `name?`, `version?` | One portable JSON package for a workspace node — flows (+ canvas layouts), forms + attribute domains, dynamic APIs, data-exchange profiles, named rules (persisted + logic extracted from the flows), EAV datasets, SQL schemas (§12) |
 | `import_solution` | `packageJson` (JSON **string** of the export output), `targetNodePath?` | Applies a package to this instance — idempotent redeploy: upserts by identity, appends only new EAV rows, runs datasource migrations. Returns an apply report (§12) |
+| `analyzer_start` | `scope` (string, absolute directory path), `instruction?`, `baseUrl?`, `model?` | `{ id, status }` — starts a background scope-analysis agent run: the agent explores the scope (files, Markdown, SQLite DBs reachable via configured `sql://` data sources) with read-only + flow tools and produces `analysisMarkdown` + `buildoutPlanMarkdown`; flows are created only when the instruction asks. Poll `analyzer_get_session` until `completed`/`failed` |
+| `analyzer_list_sessions` | — | Array of `{ id, scope, status, iterations, createdAt, updatedAt }`, newest first |
+| `analyzer_get_session` | `id` (string) | Full record: `toolLog`, `analysisMarkdown`, `buildoutPlanMarkdown`, `flowsCreated`, `finalAnswer`, `error` |
+| `analyzer_delete_session` | `id` (string) | `{ deleted: true, id }`; error when unknown |
 
 Conventions that matter when calling these tools:
 

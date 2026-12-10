@@ -131,11 +131,12 @@ namespace StepFunctionsApp.Tests
             var rpc = await RpcAsync("tools/list");
             var tools = (JArray)rpc["result"]!["tools"]!;
 
-            // Ten tool groups: flows (+ execution lifecycle), data-exchange profiles, metadata (attribute domains + schema definitions),
-            // EAV rows/registry, dynamic APIs, solution packages, named rules, human tasks, form capture, form definitions.
-            // Names are snake_case of the method names.
+            // Eleven tool groups: flows (+ execution lifecycle), data-exchange profiles, metadata (attribute domains + schema definitions),
+            // EAV rows/registry, dynamic APIs, solution packages, named rules, human tasks, form capture, form definitions, analyzer sessions.
+            // Names are snake_case of the method names (analyzer tools carry an explicit analyzer_ prefix).
             var expected = new[]
             {
+                "analyzer_delete_session", "analyzer_get_session", "analyzer_list_sessions", "analyzer_start",
                 "complete_human_task",
                 "delete_attribute_domain", "delete_data_exchange_profile", "delete_dynamic_api",
                 "delete_eav_entity", "delete_eav_row", "delete_execution", "delete_flow",

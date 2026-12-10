@@ -26,7 +26,7 @@ import { listMergedFlows, type CatalogEntry } from '@services/flowCatalog';
 
 // Secondary side-windows render only on toggle; lazy-loading them splits them out of the main chunk.
 const CanvasAssistant = lazy(() => import('@components/Canvas/CanvasAssistant').then((m) => ({ default: m.CanvasAssistant })));
-const AgentPanel = lazy(() => import('@components/Agents/AgentPanel').then((m) => ({ default: m.AgentPanel })));
+const AnalyzerPanel = lazy(() => import('@components/Analyzer/AnalyzerPanel').then((m) => ({ default: m.AnalyzerPanel })));
 const FormBuilderWindow = lazy(() => import('@components/Forms/FormBuilderWindow').then((m) => ({ default: m.FormBuilderWindow })));
 const DataExchangePanel = lazy(() => import('@components/DataExchange/DataExchangePanel').then((m) => ({ default: m.DataExchangePanel })));
 const WorkspacePanel = lazy(() => import('@components/Workspace/WorkspacePanel').then((m) => ({ default: m.WorkspacePanel })));
@@ -47,7 +47,7 @@ export default function App() {
   const [isCollapsedPalette, setIsCollapsedPalette] = useState(false);
   const [isCollapsedProperties, setIsCollapsedProperties] = useState(false);
   const [flowName, setFlowName] = useState('New Flow');
-  const [showAgentPanel, setShowAgentPanel] = useState(false);
+  const [showAnalyzerPanel, setShowAnalyzerPanel] = useState(false);
   const [showDataExchangePanel, setShowDataExchangePanel] = useState(false);
   const [showWorkspacePanel, setShowWorkspacePanel] = useState(false);
   const [showDynamicApiPanel, setShowDynamicApiPanel] = useState(false);
@@ -486,7 +486,7 @@ export default function App() {
         onTogglePalette={() => setIsCollapsedPalette((p) => !p)}
         onToggleProperties={() => setIsCollapsedProperties((p) => !p)}
         onToggleAiAssistant={toggleAiAssistant}
-        onToggleAgentPanel={() => setShowAgentPanel((p) => !p)}
+        onToggleAnalyzerPanel={() => setShowAnalyzerPanel((p) => !p)}
         onToggleDataExchange={() => setShowDataExchangePanel((p) => !p)}
         onToggleWorkspace={() => setShowWorkspacePanel((p) => !p)}
         onToggleDynamicApi={() => setShowDynamicApiPanel((p) => !p)}
@@ -663,10 +663,10 @@ export default function App() {
             </ErrorBoundary>
           </div>
         )}
-        {showAgentPanel && (
+        {showAnalyzerPanel && (
           <div className="app-properties">
             <Suspense fallback={null}>
-              <AgentPanel />
+              <AnalyzerPanel onClose={() => setShowAnalyzerPanel(false)} />
             </Suspense>
           </div>
         )}

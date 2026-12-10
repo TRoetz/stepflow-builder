@@ -266,6 +266,19 @@ The self-contained variant was verified to run entirely on its bundled runtime (
 
 ---
 
+### Scope Analyzer
+
+The **Scope Analyzer** (telescope icon in the header) runs a server-side AI agent against any directory on the machine: it explores files, Markdown docs, and SQLite databases (via the configured `sql://` data sources) with read-only tools plus the StepFlow flow tools, then delivers two Markdown artifacts — an **analysis report** and a **StepFlow buildout plan**. Flows are only created when the instruction explicitly asks for it.
+
+1. Click the telescope icon and press **New analysis**
+2. Enter the scope directory (absolute path) and an optional instruction (empty = analyze and plan only)
+3. The session runs in the background; the panel polls every 2 s and shows status, iteration count, and the live tool log (each call expands to its arguments and result)
+4. On completion, read the analysis report and buildout plan in the session detail; flows created (if any) are listed with their ids
+
+Sessions persist server-side under `StepFunctionsApp/analyzer-data/sessions/` and survive restarts. The same surface is available over REST (`/api/analyzer/sessions`, see API Endpoints) and MCP (`analyzer_start` / `analyzer_list_sessions` / `analyzer_get_session` / `analyzer_delete_session`, see MCP Server).
+
+The agent talks to the endpoint configured with `Ai:BaseUrl`, `Ai:Provider` and `Ai:Model` (appsettings.json or env vars, e.g. `Ai__BaseUrl`). An empty `Ai:Model` falls back to the first model the endpoint reports; per-run overrides can be passed from the UI form, the MCP tools, or the REST API.
+
 ## Schema System
 
 Every step type is defined by a **StepSchema** that controls how the node looks, what config fields it has, and how it validates. The schema system is the foundation of the entire app.
@@ -356,7 +369,7 @@ stepflow-builder/
 │   │   │   ├── Nodes/                 ← BaseNode + one node component per category
 │   │   │   ├── Palette/               ← NodePalette: category browser + search
 │   │   │   ├── Properties/            ← PropertyPanel (Config/Info/Template tabs), VariablePicker
-│   │   │   ├── Agents/                ← AgentPanel: AI assistant chat
+│   │   │   ├── Analyzer/              ← AnalyzerPanel: scope-analysis agent UI
 │   │   │   ├── DataExchange/          ← Profile wizard, schema editor, pipeline visualizer
 │   │   │   ├── DynamicApi/            ← Dynamic API panel + AI build wizard
 │   │   │   ├── Forms/                 ← FormBuilderWindow, FormRenderer, AI form builder
@@ -582,6 +595,8 @@ The frontend communicates with the backend via these endpoints:
 | `/api/rules`, `/api/rules/{*name}` | GET/POST/DELETE | Named rule catalog (persisted in `rules.json`; engine-backed kinds register on save and at startup) |
 | `/api/solutions/export?nodePath=&seedTables=&seedDomains=` | GET | Export a solution package — flows + canvas layout, forms, domains, schemas, APIs, DX profiles, named rules, EAV datasets, SQL migrations — as JSON |
 | `/api/solutions/import` | POST | Import a solution package onto this instance (idempotent redeploy) |
+| `/api/analyzer/sessions` | GET/POST | List scope-analysis sessions / start a new analysis run |
+| `/api/analyzer/sessions/:id` | GET/DELETE | Full session record (tool log, artifacts, created flows) / delete |
 
 ### Resource URI Scheme
 
@@ -601,11 +616,11 @@ The frontend communicates with the backend via these endpoints:
 
 ## MCP Server
 
-The backend exposes a **Model Context Protocol (MCP)** server at `/mcp`, letting AI agents (Claude Desktop, VS Code Copilot, or any MCP client) manage flows **and** workspace configuration — data-exchange profiles, attribute domains, schema definitions, EAV rows and entity contracts, dynamic APIs, named rules, solution packages — through the same .NET engine as the UI. Transport: streamable HTTP — stateless, so no session handshake is required per request. All 51 tools return errors as JSON (`{"error": "…"}`) rather than throwing; full parameter/return details live in **SKILL.md §2**.
+The backend exposes a **Model Context Protocol (MCP)** server at `/mcp`, letting AI agents (Claude Desktop, VS Code Copilot, or any MCP client) manage flows **and** workspace configuration — data-exchange profiles, attribute domains, schema definitions, EAV rows and entity contracts, dynamic APIs, named rules, solution packages, scope analysis — through the same .NET engine as the UI. Transport: streamable HTTP — stateless, so no session handshake is required per request. All 55 tools return errors as JSON (`{"error": "…"}`) rather than throwing; full parameter/return details live in **SKILL.md §2**.
 
 ### Tools
 
-The full reference for all 51 tools (parameters, return shapes) lives in **SKILL.md §2**. Functional areas covered:
+The full reference for all 55 tools (parameters, return shapes) lives in **SKILL.md §2**. Functional areas covered:
 
 - **Flows** — list / get / save / run; delete flow
 - **Executions** — execution history: get / list / stop / resume / delete
@@ -617,6 +632,7 @@ The full reference for all 51 tools (parameters, return shapes) lives in **SKILL
 - **Dynamic APIs** — definition CRUD (workspace-scoped)
 - **Named rules** — catalog CRUD across all five rule kinds
 - **Solutions** — package export / import
+- **Scope Analyzer** — start / list / get / delete scope-analysis agent sessions (`analyzer_*`)
 
 Definitions use the same camelCase Amazon States Language format the React UI exports (`startAt`, `states`, `type`, `next`, …), so a flow fetched via MCP can be re-imported into the canvas unchanged. State names keep their original casing. Supported state types: `Task`, `Pass`, `Choice`, `Wait`, `Parallel`, `Map`, `Succeed`, `Fail`.
 

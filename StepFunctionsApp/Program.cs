@@ -199,7 +199,13 @@ public class Startup
             .WithTools<StepFunctionsApp.Mcp.SolutionTools>()
             .WithTools<StepFunctionsApp.Mcp.HumanTaskTools>()
             .WithTools<StepFunctionsApp.Mcp.FormCaptureTools>()
-            .WithTools<StepFunctionsApp.Mcp.FormTools>();
+            .WithTools<StepFunctionsApp.Mcp.FormTools>()
+            .WithTools<StepFunctionsApp.Mcp.AnalyzerTools>();
+
+        // Analyzer agent — server-side scope analysis + buildout planning (Analyzer/AnalyzerAgentService.cs).
+        services.Configure<Analyzer.AnalyzerOptions>(_config.GetSection(Analyzer.AnalyzerOptions.SectionName));
+        services.AddSingleton<Analyzer.IOpenAiChatClient, Analyzer.OpenAiChatClient>();
+        services.AddSingleton<Analyzer.AnalyzerAgentService>();
     }
     public void Configure(IApplicationBuilder app, IHostEnvironment env)
     {
