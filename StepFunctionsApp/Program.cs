@@ -200,7 +200,8 @@ public class Startup
             .WithTools<StepFunctionsApp.Mcp.HumanTaskTools>()
             .WithTools<StepFunctionsApp.Mcp.FormCaptureTools>()
             .WithTools<StepFunctionsApp.Mcp.FormTools>()
-            .WithTools<StepFunctionsApp.Mcp.AnalyzerTools>();
+            .WithTools<StepFunctionsApp.Mcp.AnalyzerTools>()
+            .WithTools<StepFunctionsApp.Mcp.VisualizationTools>();
 
         // Analyzer agent — server-side scope analysis + buildout planning (Analyzer/AnalyzerAgentService.cs).
         services.Configure<Analyzer.AnalyzerOptions>(_config.GetSection(Analyzer.AnalyzerOptions.SectionName));

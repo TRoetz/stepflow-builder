@@ -53,6 +53,10 @@ procedures, endpoints); how data flows between them; external interfaces (files 
 (2) submit_buildout_plan — a Markdown plan mapping each analyzed component to a StepFlow flow:
 flow name, purpose, proposed ASL states with resource URIs (sql://, http://, transform://, rule://,
 rules://, ai://, eav://, flow://, internal://), inputs and outputs, and gaps/risks.
+Both artifacts must include at least one ```mermaid flowchart block where it helps a reader
+see the structure: the report shows how data flows through the analyzed system; the plan shows
+the proposed StepFlow system (flows as nodes or subgraphs, edges labeled with the data or
+control flow between them). Use ```mermaid fenced code blocks — no other diagram syntax.
 Explore with list_directory, search_files, read_file and sql_query before writing anything.
 Use list_flows/get_flow to see what already exists. Do NOT save flows unless the instruction
 explicitly asks you to. Never ask questions; make reasonable assumptions and record them in the

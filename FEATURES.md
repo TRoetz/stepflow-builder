@@ -300,7 +300,7 @@ Grouped by area: **flows** (register/list/get/execute sync+async/delete), **exec
 
 ### 12.2 MCP server — the primary AI interface
 
-The main app exposes a stateless streamable-HTTP MCP server at **`http://localhost:5001/mcp`** with **51 tools** across ten tool classes (flows, executions, human tasks, form capture, forms, data exchange, metadata/domains/schemas, EAV rows & entities, dynamic APIs, rules, solutions). Every request is a plain JSON-RPC 2.0 POST — no session handshake:
+The main app exposes a stateless streamable-HTTP MCP server at **`http://localhost:5001/mcp`** with **57 tools** across twelve tool classes (flows, executions, human tasks, form capture, forms, data exchange, metadata/domains/schemas, EAV rows & entities, dynamic APIs, rules, solutions, scope analyzer, visualization). Every request is a plain JSON-RPC 2.0 POST — no session handshake:
 
 ```json
 { "mcpServers": { "stepflow": { "url": "http://localhost:5001/mcp" } } }

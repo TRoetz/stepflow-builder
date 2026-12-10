@@ -29,7 +29,7 @@ Health check: `GET http://localhost:5001/api/health` (liveness + flow-state stor
 
 ## 2. MCP server — the primary AI interface
 
-The main app exposes an MCP server at **`http://localhost:5001/mcp`** (tool classes in `Mcp/`: `FlowTools`, `HumanTaskTools`, `FormCaptureTools`, `FormTools`, `DataExchangeTools`, `MetaDataTools`, `EavTools`, `DynamicApiTools`, `SolutionTools`, `RuleTools`; wired in `Program.cs` via `AddMcpServer().WithHttpTransport()` + `MapMcp("/mcp")`). Transport is **streamable HTTP, stateless**: every request is a plain JSON-RPC 2.0 POST with headers `Content-Type: application/json` and `Accept: application/json, text/event-stream`; responses are framed as SSE (`data:` lines). No session handshake needed.
+The main app exposes an MCP server at **`http://localhost:5001/mcp`** (tool classes in `Mcp/`: `FlowTools`, `HumanTaskTools`, `FormCaptureTools`, `FormTools`, `DataExchangeTools`, `MetaDataTools`, `EavTools`, `DynamicApiTools`, `SolutionTools`, `RuleTools`, `AnalyzerTools`, `VisualizationTools`; wired in `Program.cs` via `AddMcpServer().WithHttpTransport()` + `MapMcp("/mcp")`). Transport is **streamable HTTP, stateless**: every request is a plain JSON-RPC 2.0 POST with headers `Content-Type: application/json` and `Accept: application/json, text/event-stream`; responses are framed as SSE (`data:` lines). No session handshake needed.
 
 Client configuration (Claude Desktop / VS Code Copilot / any MCP client):
 
@@ -98,6 +98,8 @@ Client configuration (Claude Desktop / VS Code Copilot / any MCP client):
 | `delete_rule` | `name` (string) | Removes the rule and unregisters it from its engine: `{ deleted: true\|false }` |
 | `export_solution` | `nodePath?`, `seedTables?` (comma-separated table names), `seedDomains?` (comma-separated EAV domains), `name?`, `version?` | One portable JSON package for a workspace node — flows (+ canvas layouts), forms + attribute domains, dynamic APIs, data-exchange profiles, named rules (persisted + logic extracted from the flows), EAV datasets, SQL schemas (§12) |
 | `import_solution` | `packageJson` (JSON **string** of the export output), `targetNodePath?` | Applies a package to this instance — idempotent redeploy: upserts by identity, appends only new EAV rows, runs datasource migrations. Returns an apply report (§12) |
+| `flow_to_mermaid` | `idOrName?` (string), `definitionJson?` (JSON **string** of the definition or a bare states object) | `{ mermaid }` — `flowchart TD` for one flow: a registered flow by id/name, or an inline definition when neither is given. Node shapes encode state type (Task/Pass=box, Choice=diamond, Wait=hexagon, HumanTask/FormCapture=parallelogram, Succeed/Fail=stadium), Choice edges carry condition labels, Parallel/Map render as nested subgraphs, `flow://` resources become links to the target flow (§14) |
+| `system_to_mermaid` | — | `{ mermaid, flows }` — one `flowchart TD` over every registered flow: each flow is a labelled subgraph, `flow://` calls become cross-flow edges, unknown targets get a dashed `(not found)` ghost node (§14) |
 | `analyzer_start` | `scope` (string, absolute directory path), `instruction?`, `baseUrl?`, `model?` | `{ id, status }` — starts a background scope-analysis agent run: the agent explores the scope (files, Markdown, SQLite DBs reachable via configured `sql://` data sources) with read-only + flow tools and produces `analysisMarkdown` + `buildoutPlanMarkdown`; flows are created only when the instruction asks. Poll `analyzer_get_session` until `completed`/`failed` |
 | `analyzer_list_sessions` | — | Array of `{ id, scope, status, iterations, createdAt, updatedAt }`, newest first |
 | `analyzer_get_session` | `id` (string) | Full record: `toolLog`, `analysisMarkdown`, `buildoutPlanMarkdown`, `flowsCreated`, `finalAnswer`, `error` |
@@ -232,6 +234,7 @@ Flows and DataExchange profiles are organized on disk in a three-level tree — 
 | POST | `/api/flows` (alias `/api/state-machines`) | Register/save a flow. Body: `{ name?, description?, id?, startAt?, states: {…} }` or `{ …, definition: { startAt, states } }` |
 | GET | `/api/flows` | List registered flows |
 | GET | `/api/flows/{id}/definition` (alias `/api/state-machines/{id}`) | Get one flow's definition |
+| GET | `/api/flows/{id}/mermaid` | One flow as a mermaid `flowchart TD` (`{ mermaid, name }`); accepts a flow id or name; error JSON when unknown. Same exporter as MCP `flow_to_mermaid` (§14) |
 | POST | `/api/flows/execute/{id}` (alias `/api/state-machines/{id}/execute`) | Execute asynchronously; returns an execution id |
 | POST | `/api/flows/execute-sync/{id}` | Execute synchronously and wait for final output |
 | GET | `/api/flows/executions` / `GET /api/flows/executions/{id}` (alias `/api/execution/{id}`) | List stored executions / get one execution's status+output |
@@ -302,3 +305,14 @@ Notes for code work:
 - Types keep their original namespaces (`StepFunctionsApp.StepFunctions`, `StepFlow.DataModel.*`) — the split moved files, not usings; find a type by name, not by folder.
 - The builder host (`StepFunctionsApp/Program.cs`) is the canonical DI wiring example for consuming any of these packages elsewhere.
 - `InternalsVisibleTo("StepFunctionsApp.Tests")` is set on every package so the test suite can reach internals across assemblies.
+
+## 14. Mermaid visualization (headless diagram output)
+
+Diagrams without opening the UI — the backend renders any flow, or the whole system, to mermaid `flowchart TD`, so an AI harness can embed diagrams directly in its replies, reports, or analyzer artifacts:
+
+- **One flow**: MCP `flow_to_mermaid` (registered `idOrName`, or inline `definitionJson` — full definition or bare states object) or REST `GET /api/flows/{id}/mermaid`.
+- **Whole system**: MCP `system_to_mermaid` — every registered flow as a subgraph, `flow://` calls as cross-flow edges, unknown `flow://` targets as dashed `(not found)` ghosts.
+- **Shape legend** (first comment line of every diagram): Task/Pass = box, Choice = diamond, Wait = hexagon, HumanTask/FormCapture = parallelogram, Succeed/Fail = stadium, entry = stadium with the `entry` class. Choice edges carry condition labels, `default` edges are labelled, Parallel and Map states render as nested subgraphs (branches / iterator).
+- **Analyzer artifacts must contain diagrams**: the scope-analysis agent's system prompt requires `analysisMarkdown` and `buildoutPlanMarkdown` to include fenced `mermaid` code blocks for every flow they describe or create; the AnalyzerPanel renders those fences natively (mermaid lazy-loads on first diagram), so the UI shows diagrams with no harness involvement.
+
+Headless workflow: describe the problem → `analyzer_start` (or design flows directly with `save_flow`) → `flow_to_mermaid` / `system_to_mermaid` → paste the returned `mermaid` strings into your answer inside fenced `mermaid` blocks. GitHub, VS Code, and most markdown renderers display them without a browser.

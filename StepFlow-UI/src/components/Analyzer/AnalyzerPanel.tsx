@@ -542,16 +542,87 @@ function SessionDetail({
   );
 }
 
+
+// Split markdown into text and ```mermaid fenced blocks so diagrams render natively.
+type MarkdownSegment = { type: 'text' | 'mermaid'; content: string };
+
+function splitMermaid(markdown: string): MarkdownSegment[] {
+  const segments: MarkdownSegment[] = [];
+  const fence = /```mermaid\r?\n([\s\S]*?)```/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = fence.exec(markdown)) !== null) {
+    if (m.index > last) segments.push({ type: 'text', content: markdown.slice(last, m.index) });
+    segments.push({ type: 'mermaid', content: m[1] });
+    last = m.index + m[0].length;
+  }
+  if (last < markdown.length) segments.push({ type: 'text', content: markdown.slice(last) });
+  return segments;
+}
+
+function MermaidBlock({ code }: { code: string }) {
+  const [svg, setSvg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        // Lazy import is deliberate (bundle-split exception to the static-import rule):
+        // mermaid is ~2 MB; a static import would ship it to every visitor even when
+        // no artifact ever contains a diagram. Load it only on first diagram render.
+        const mermaid = (await import('mermaid')).default;
+        mermaid.initialize({ startOnLoad: false, theme: 'dark' });
+        const id = `mmd-${Math.random().toString(36).slice(2)}`;
+        const rendered = await mermaid.render(id, code);
+        if (!cancelled) {
+          setSvg(rendered.svg);
+          setError(null);
+        }
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [code]);
+
+  if (error) {
+    return (
+      <pre className="text-[11px] text-red-300 bg-red-900/20 border border-red-800/40 rounded-lg px-2 py-1.5 whitespace-pre-wrap break-all">
+        {`mermaid render failed: ${error}\n\n${code}`}
+      </pre>
+    );
+  }
+  if (!svg) {
+    return (
+      <div className="text-[11px] text-gray-500 inline-flex items-center gap-2 py-2">
+        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Rendering diagram…
+      </div>
+    );
+  }
+  return <div className="overflow-x-auto" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
 function ArtifactSection({ title, icon, markdown }: { title: string; icon: React.ReactNode; markdown: string }) {
+  const segments = splitMermaid(markdown);
   return (
     <div className="border-b border-gray-800">
       <div className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 inline-flex items-center gap-1.5">
         {icon} {title}
       </div>
-      <div className="px-4 pb-3">
-        <pre className="text-xs text-gray-300 bg-gray-800/40 rounded-lg px-3 py-2 whitespace-pre-wrap break-words max-h-72 overflow-y-auto">
-          {markdown}
-        </pre>
+      <div className="px-4 pb-3 space-y-2">
+        {segments.map((seg, i) =>
+          seg.type === 'mermaid' ? (
+            <MermaidBlock key={i} code={seg.content} />
+          ) : (
+            seg.content.trim() !== '' && (
+              <pre key={i} className="text-xs text-gray-300 bg-gray-800/40 rounded-lg px-3 py-2 whitespace-pre-wrap break-words max-h-72 overflow-y-auto">
+                {seg.content}
+              </pre>
+            )
+          )
+        )}
       </div>
     </div>
   );

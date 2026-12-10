@@ -131,8 +131,9 @@ namespace StepFunctionsApp.Tests
             var rpc = await RpcAsync("tools/list");
             var tools = (JArray)rpc["result"]!["tools"]!;
 
-            // Eleven tool groups: flows (+ execution lifecycle), data-exchange profiles, metadata (attribute domains + schema definitions),
-            // EAV rows/registry, dynamic APIs, solution packages, named rules, human tasks, form capture, form definitions, analyzer sessions.
+            // Twelve tool groups: flows (+ execution lifecycle), data-exchange profiles, metadata (attribute domains + schema definitions),
+            // EAV rows/registry, dynamic APIs, solution packages, named rules, human tasks, form capture, form definitions, analyzer sessions,
+            // visualization (mermaid exports).
             // Names are snake_case of the method names (analyzer tools carry an explicit analyzer_ prefix).
             var expected = new[]
             {
@@ -141,7 +142,7 @@ namespace StepFunctionsApp.Tests
                 "delete_attribute_domain", "delete_data_exchange_profile", "delete_dynamic_api",
                 "delete_eav_entity", "delete_eav_row", "delete_execution", "delete_flow",
                 "delete_form_definition", "delete_rule", "delete_schema_definition",
-                "export_solution",
+                "export_solution", "flow_to_mermaid",
                 "get_attribute_domain", "get_data_exchange_profile", "get_dynamic_api",
                 "get_execution", "get_flow", "get_form_capture", "get_form_definition",
                 "get_human_task",
@@ -155,7 +156,7 @@ namespace StepFunctionsApp.Tests
                 "run_data_exchange_profile", "run_flow",
                 "save_attribute_domain", "save_data_exchange_profile", "save_dynamic_api",
                 "save_flow", "save_form_definition", "save_rule", "save_schema_definition",
-                "stop_execution", "submit_form_capture",
+                "stop_execution", "submit_form_capture", "system_to_mermaid",
                 "update_eav_row", "write_eav_row"
             };
             var names = tools.Select(t => (string)t["name"]!).ToList();
@@ -187,6 +188,37 @@ namespace StepFunctionsApp.Tests
 
             var list = JArray.Parse(await ListFlowsTextAsync());
             Assert.Contains(list, f => (string)f["name"]! == name);
+        }
+
+        [Fact]
+        public async Task FlowToMermaid_AndSystemToMermaid_RenderFlows()
+        {
+            var name = UniqueName("mcp-mermaid");
+            await CallToolAsync("save_flow", new JObject
+            {
+                ["name"] = name,
+                ["statesJson"] = "{\"Start\":{\"type\":\"Pass\",\"next\":\"Go\"},\"Go\":{\"type\":\"Task\",\"resource\":\"internal://echo\",\"next\":\"End\"},\"End\":{\"type\":\"Succeed\"}}"
+            });
+
+            var byName = await CallToolAsync("flow_to_mermaid", new JObject { ["idOrName"] = name });
+            var diagram = (string)byName["mermaid"]!;
+            Assert.StartsWith("flowchart TD", diagram);
+            Assert.Contains("s_Start", diagram);
+            Assert.Contains("s_End([\"End\"])", diagram);
+
+            // Inline definition (bare states object) renders without a registered flow.
+            var inline = await CallToolAsync("flow_to_mermaid", new JObject
+            {
+                ["definitionJson"] = "{\"A\":{\"type\":\"Pass\",\"next\":\"B\"},\"B\":{\"type\":\"Succeed\"}}"
+            });
+            Assert.Contains("s_A", (string)inline["mermaid"]!);
+            Assert.Contains("s_B([\"B\"])", (string)inline["mermaid"]!);
+
+            var system = await CallToolAsync("system_to_mermaid", new JObject());
+            var sysDiagram = (string)system["mermaid"]!;
+            Assert.StartsWith("flowchart TD", sysDiagram);
+            Assert.Contains(name, sysDiagram); // flow subgraph title
+            Assert.NotEmpty((JArray)system["flows"]!);
         }
 
         [Fact]

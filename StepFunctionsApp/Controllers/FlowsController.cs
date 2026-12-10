@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
 using StepFunctionsApp.DynamicApi;
 using StepFunctionsApp.StepFunctions;
+using StepFunctionsApp.Visualization;
 
 namespace StepFunctionsApp.Controllers
 {
@@ -90,6 +91,15 @@ namespace StepFunctionsApp.Controllers
             var sm = _stepService.GetStateMachine(id);
             if (sm == null) return NotFound(new { error = $"Flow '{id}' not found" });
             return Ok(sm.Definition);
+        }
+
+        // Mermaid flowchart of a registered flow (harnesses/docs; same renderer as MCP flow_to_mermaid)
+        [HttpGet("api/flows/{id}/mermaid")]
+        public IActionResult GetFlowMermaid(string id)
+        {
+            var sm = _stepService.GetStateMachine(id);
+            if (sm == null) return NotFound(new { error = $"Flow '{id}' not found" });
+            return Ok(new { mermaid = FlowMermaidExporter.ExportFlow(sm.Definition, sm.Name) });
         }
 
         // Execute state machine asynchronously

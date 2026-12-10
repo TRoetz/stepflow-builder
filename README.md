@@ -433,7 +433,7 @@ stepflow-builder/
 │   ├── Solutions/                 ← Solution package export/import (the portable "project" artifact)
 │   ├── Workspace/                 ← Org → project → sub-project tree, ACLs, flow/profile storage
 │   ├── Converters/                ← BPMN/SSIS conversion pipeline
-│   ├── Mcp/                       ← MCP endpoint for AI harnesses (51 tools)
+│   ├── Mcp/                       ← MCP endpoint for AI harnesses (57 tools)
 │   ├── StepFunctionsApp.Tests/    ← xUnit backend test suite (engine, flow state, MCP, scenarios)
 │   └── Stepflow-Builder-Tests/    ← Standalone fake test API host (http://localhost:5095)
 ├── DynamicApiHost/                ← Standalone host exposing published dynamic APIs (:5002)
@@ -617,11 +617,11 @@ The frontend communicates with the backend via these endpoints:
 
 ## MCP Server
 
-The backend exposes a **Model Context Protocol (MCP)** server at `/mcp`, letting AI agents (Claude Desktop, VS Code Copilot, or any MCP client) manage flows **and** workspace configuration — data-exchange profiles, attribute domains, schema definitions, EAV rows and entity contracts, dynamic APIs, named rules, solution packages, scope analysis — through the same .NET engine as the UI. Transport: streamable HTTP — stateless, so no session handshake is required per request. All 55 tools return errors as JSON (`{"error": "…"}`) rather than throwing; full parameter/return details live in **SKILL.md §2**.
+The backend exposes a **Model Context Protocol (MCP)** server at `/mcp`, letting AI agents (Claude Desktop, VS Code Copilot, or any MCP client) manage flows **and** workspace configuration — data-exchange profiles, attribute domains, schema definitions, EAV rows and entity contracts, dynamic APIs, named rules, solution packages, scope analysis, mermaid visualization — through the same .NET engine as the UI. Transport: streamable HTTP — stateless, so no session handshake is required per request. All 57 tools return errors as JSON (`{"error": "…"}`) rather than throwing; full parameter/return details live in **SKILL.md §2**.
 
 ### Tools
 
-The full reference for all 55 tools (parameters, return shapes) lives in **SKILL.md §2**. Functional areas covered:
+The full reference for all 57 tools (parameters, return shapes) lives in **SKILL.md §2**. Functional areas covered:
 
 - **Flows** — list / get / save / run; delete flow
 - **Executions** — execution history: get / list / stop / resume / delete
@@ -634,6 +634,7 @@ The full reference for all 55 tools (parameters, return shapes) lives in **SKILL
 - **Named rules** — catalog CRUD across all five rule kinds
 - **Solutions** — package export / import
 - **Scope Analyzer** — start / list / get / delete scope-analysis agent sessions (`analyzer_*`)
+- **Visualization** — mermaid flowchart export for one flow or the whole system (`flow_to_mermaid` / `system_to_mermaid`), plus `GET /api/flows/{id}/mermaid`
 
 Definitions use the same camelCase Amazon States Language format the React UI exports (`startAt`, `states`, `type`, `next`, …), so a flow fetched via MCP can be re-imported into the canvas unchanged. State names keep their original casing. Supported state types: `Task`, `Pass`, `Choice`, `Wait`, `Parallel`, `Map`, `Succeed`, `Fail`.
 

@@ -7,7 +7,7 @@ import { AnalyzerPanel } from '@components/Analyzer/AnalyzerPanel';
 // service so the test exercises the component's staging logic, not fetch.
 const { uploadSpy, startSpy } = vi.hoisted(() => ({
   uploadSpy: vi.fn(
-    async (): Promise<{ uploadId: string; root: string }> => ({ uploadId: 'up-1', root: 'C:/staged/up-1' })
+    async (_files: File[]): Promise<{ uploadId: string; root: string }> => ({ uploadId: 'up-1', root: 'C:/staged/up-1' })
   ),
   startSpy: vi.fn(async (): Promise<{ id: string }> => ({ id: 'sess-1' })),
 }));
@@ -48,7 +48,7 @@ describe('AnalyzerPanel upload staging', () => {
 
     await user.click(screen.getByRole('button', { name: /start analysis/i }));
     await waitFor(() => expect(uploadSpy).toHaveBeenCalledTimes(1));
-    const uploaded = uploadSpy.mock.calls[0][0] as File[];
+    const uploaded = uploadSpy.mock.calls[0][0];
     expect(uploaded.map((f) => f.name)).toEqual(['notes.md']);
     await waitFor(() => expect(startSpy).toHaveBeenCalledWith('C:/staged/up-1', undefined));
     // Form closes and the staged list is cleared after a successful start.
