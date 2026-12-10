@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using StepFunctionsApp.Analyzer;
@@ -56,6 +57,30 @@ namespace StepFunctionsApp.Controllers
                 // AI endpoint unreachable / no model configured / upstream error.
                 _logger.LogWarning(ex, "Analyzer: could not start session for scope {Scope}", request.Scope);
                 return StatusCode(StatusCodes.Status502BadGateway, new { error = new { message = ex.Message } });
+            }
+        }
+
+        // ── POST api/analyzer/uploads — stage browser-uploaded files as a session scope ──
+
+        /// <summary>Multipart upload (field "files"); each part filename may carry relative
+        /// sub-paths. Returns the staged root to pass as the session scope.</summary>
+        [HttpPost("api/analyzer/uploads")]
+        [RequestSizeLimit(500L * 1024 * 1024)]
+        public async Task<IActionResult> Upload(CancellationToken ct)
+        {
+            if (!Request.HasFormContentType)
+                return BadRequest(new { error = new { message = "multipart/form-data upload with field 'files' required." } });
+            var files = Request.Form.Files;
+            if (files.Count == 0)
+                return BadRequest(new { error = new { message = "the upload contained no files." } });
+            try
+            {
+                var staged = await _analyzer.SaveUploadAsync(files, ct);
+                return Ok(new { uploadId = staged.UploadId, root = staged.Root, files = staged.Files });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { error = new { message = ex.Message } });
             }
         }
 

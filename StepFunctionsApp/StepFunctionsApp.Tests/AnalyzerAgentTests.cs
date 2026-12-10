@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -314,5 +316,52 @@ namespace StepFunctionsApp.Tests
 
         /// <summary>JSON-quote a string for embedding in scripted tool arguments.</summary>
         private static string _q(string value) => JToken.FromObject(value).ToString(Newtonsoft.Json.Formatting.None);
+
+        [Fact]
+        public async Task SaveUploadAsync_stages_files_under_sanitized_relative_paths()
+        {
+            var upload = await _service.SaveUploadAsync(new IFormFile[]
+            {
+                new FakeFormFile("docs/report.md", "# Report\n"),
+                new FakeFormFile("../../evil.txt", "nope\n"),
+                new FakeFormFile("C:\\absolute\\secret.txt", "nope\n"),
+                new FakeFormFile("", "unnamed\n"),
+            }, CancellationToken.None);
+
+            var rootFull = Path.GetFullPath(upload.Root);
+            Assert.True(Directory.Exists(rootFull));
+            Assert.True(File.Exists(Path.Combine(rootFull, "docs", "report.md")));
+            Assert.True(File.Exists(Path.Combine(rootFull, "evil.txt")));               // ".." segments dropped
+            Assert.True(File.Exists(Path.Combine(rootFull, "absolute", "secret.txt"))); // drive root stripped
+            Assert.True(File.Exists(Path.Combine(rootFull, "file-1")));                 // empty name gets a fallback
+            Assert.DoesNotContain(upload.Files, f => f.Path.Contains(".."));
+            var report = upload.Files.Single(f => f.Path == Path.Combine("docs", "report.md"));
+            Assert.Equal("# Report\n".Length, report.SizeBytes);
+            Assert.All(upload.Files, f => Assert.True(File.Exists(Path.Combine(rootFull, f.Path))));
+        }
+
+        /// <summary>In-memory IFormFile for upload staging tests.</summary>
+        private sealed class FakeFormFile : IFormFile
+        {
+            private readonly byte[] _bytes;
+            public FakeFormFile(string fileName, string content)
+            {
+                FileName = fileName;
+                _bytes = Encoding.UTF8.GetBytes(content);
+            }
+            public string ContentType => "text/plain";
+            public string ContentDisposition => "form-data; name=\"files\"";
+            public IHeaderDictionary Headers { get; } = new HeaderDictionary();
+            public long Length => _bytes.Length;
+            public string Name => "files";
+            public string FileName { get; }
+            public Stream OpenReadStream() => new MemoryStream(_bytes);
+            public void CopyTo(Stream target) => target.Write(_bytes, 0, _bytes.Length);
+            public Task CopyToAsync(Stream target, CancellationToken cancellationToken = default)
+            {
+                target.Write(_bytes, 0, _bytes.Length);
+                return Task.CompletedTask;
+            }
+        }
     }
 }

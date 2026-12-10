@@ -42,6 +42,14 @@ export interface AnalyzerSession extends AnalyzerSessionSummary {
   error?: string;
 }
 
+/** Result of staging browser-uploaded scope files (POST /api/analyzer/uploads). */
+export interface AnalyzerStagedUpload {
+  uploadId: string;
+  /** Server-side directory holding the uploaded files - pass as the session scope. */
+  root: string;
+  files: { path: string; sizeBytes: number }[];
+}
+
 /** The backend wraps errors as { error: { message } } (AiProxy convention). */
 async function fail(res: Response): Promise<never> {
   let message = `Request failed with status ${res.status}`;
@@ -84,5 +92,14 @@ export const AnalyzerService = {
   async remove(id: string): Promise<void> {
     const res = await fetch(`/api/analyzer/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
     if (!res.ok) return fail(res);
+  },
+
+  /** Upload scope files from the browser; the staged root becomes the session scope. */
+  async upload(files: File[]): Promise<AnalyzerStagedUpload> {
+    const body = new FormData();
+    for (const file of files) body.append('files', file, file.webkitRelativePath || file.name);
+    const res = await fetch('/api/analyzer/uploads', { method: 'POST', body });
+    if (!res.ok) return fail(res);
+    return (await res.json()) as AnalyzerStagedUpload;
   },
 };

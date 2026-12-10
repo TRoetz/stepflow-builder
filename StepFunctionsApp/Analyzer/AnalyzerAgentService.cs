@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -661,6 +662,62 @@ report. When both artifacts are submitted, reply with a short plain-text summary
                 }
             }
         };
+
+
+        // ── Upload staging (scopes uploaded from the browser) ──
+
+        private string UploadsDirectory => Path.Combine(_options.DataDirectory, "uploads");
+
+        /// <summary>
+        /// Stage browser-uploaded scope files under {DataDirectory}/uploads/{uploadId}/, preserving
+        /// the sanitized relative sub-paths the browser reports (e.g. "folder/sub/file.md"). The
+        /// returned Root is a normal directory and can be handed to StartAsync as the session scope.
+        /// </summary>
+        public async Task<StagedUpload> SaveUploadAsync(IEnumerable<IFormFile> files, CancellationToken ct)
+        {
+            var uploadId = Guid.NewGuid().ToString("N");
+            var root = Path.Combine(UploadsDirectory, uploadId);
+            Directory.CreateDirectory(root);
+            var rootFull = Path.GetFullPath(root);
+            var staged = new List<StagedFile>();
+            var index = 0;
+            foreach (var file in files)
+            {
+                var relative = SafeRelativePath(file.FileName);
+                if (relative.Length == 0) relative = $"file-{++index}";
+                var target = Path.GetFullPath(Path.Combine(rootFull, relative));
+                if (!target.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"upload path escapes the staging directory: {file.FileName}");
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                await using (var source = file.OpenReadStream())
+                await using (var destination = File.Create(target))
+                {
+                    await source.CopyToAsync(destination, ct);
+                }
+                staged.Add(new StagedFile { Path = Path.GetRelativePath(rootFull, target), SizeBytes = file.Length });
+            }
+            if (staged.Count == 0)
+            {
+                Directory.Delete(root, recursive: true);
+                throw new InvalidOperationException("the upload contained no files");
+            }
+            return new StagedUpload { UploadId = uploadId, Root = root, Files = staged };
+        }
+
+        /// <summary>
+        /// Normalize a browser-supplied part filename into a safe relative path: forward slashes,
+        /// drive/UNC roots stripped, "." and ".." segments dropped. Empty when nothing survives.
+        /// </summary>
+        internal static string SafeRelativePath(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return "";
+            var normalized = name.Replace('\\', '/').TrimStart('/');
+            var root = Path.GetPathRoot(normalized);
+            if (!string.IsNullOrEmpty(root)) normalized = normalized.Substring(root.Length);
+            return string.Join(
+                Path.DirectorySeparatorChar.ToString(),
+                normalized.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(part => part != "." && part != ".."));
+        }
 
         // ── Session store (file-based under {DataDirectory}/sessions/) ──
 

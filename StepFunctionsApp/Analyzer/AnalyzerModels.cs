@@ -53,4 +53,20 @@ namespace StepFunctionsApp.Analyzer
         public string Name { get; set; } = "";
         public string Id { get; set; } = "";
     }
+
+    /// <summary>Result of staging browser-uploaded files: the upload id, the staged root
+    /// (a normal directory, usable as a session scope) and the staged files.</summary>
+    public class StagedUpload
+    {
+        public string UploadId { get; set; } = "";
+        public string Root { get; set; } = "";
+        public List<StagedFile> Files { get; set; } = new();
+    }
+
+    /// <summary>One staged upload file: path relative to the staging root, and size in bytes.</summary>
+    public class StagedFile
+    {
+        public string Path { get; set; } = "";
+        public long SizeBytes { get; set; }
+    }
 }

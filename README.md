@@ -271,7 +271,7 @@ The self-contained variant was verified to run entirely on its bundled runtime (
 The **Scope Analyzer** (telescope icon in the header) runs a server-side AI agent against any directory on the machine: it explores files, Markdown docs, and SQLite databases (via the configured `sql://` data sources) with read-only tools plus the StepFlow flow tools, then delivers two Markdown artifacts — an **analysis report** and a **StepFlow buildout plan**. Flows are only created when the instruction explicitly asks for it.
 
 1. Click the telescope icon and press **New analysis**
-2. Enter the scope directory (absolute path) and an optional instruction (empty = analyze and plan only)
+2. Enter the scope directory (absolute path), or pick **Files** / **Folder** to upload them into the server staging area (`analyzer-data/uploads/<id>/`) and analyze that copy; an optional instruction steers the run (empty = analyze and plan only)
 3. The session runs in the background; the panel polls every 2 s and shows status, iteration count, and the live tool log (each call expands to its arguments and result)
 4. On completion, read the analysis report and buildout plan in the session detail; flows created (if any) are listed with their ids
 
@@ -597,6 +597,7 @@ The frontend communicates with the backend via these endpoints:
 | `/api/solutions/import` | POST | Import a solution package onto this instance (idempotent redeploy) |
 | `/api/analyzer/sessions` | GET/POST | List scope-analysis sessions / start a new analysis run |
 | `/api/analyzer/sessions/:id` | GET/DELETE | Full session record (tool log, artifacts, created flows) / delete |
+| `/api/analyzer/uploads` | POST | Stage browser-uploaded scope files (multipart form); returns the sanitized server-side directory to use as the session scope |
 
 ### Resource URI Scheme
 

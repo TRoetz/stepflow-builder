@@ -14,6 +14,7 @@ import {
   GitBranch,
   ChevronRight,
   ChevronDown,
+  Upload,
 } from 'lucide-react';
 import {
   AnalyzerService,
@@ -37,6 +38,12 @@ function errorMessage(err: unknown): string {
 function shortTime(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -103,6 +110,21 @@ export function AnalyzerPanel({ onClose }: { onClose: () => void }) {
     window.addEventListener('pointerup', up);
   };
 
+  // Files picked in the browser; uploaded and staged server-side when the session starts.
+  const [staged, setStaged] = useState<{ file: File; label: string }[]>([]);
+
+  const addStagedFiles = useCallback((list: FileList | null) => {
+    if (!list) return;
+    setStaged((prev) => {
+      const next = [...prev];
+      for (const file of Array.from(list)) {
+        const label = file.webkitRelativePath || file.name;
+        if (!next.some((s) => s.label === label && s.file.size === file.size)) next.push({ file, label });
+      }
+      return next;
+    });
+  }, []);
+
   const refresh = useCallback(async (): Promise<AnalyzerSessionSummary[]> => {
     try {
       const list = await AnalyzerService.list();
@@ -146,13 +168,19 @@ export function AnalyzerPanel({ onClose }: { onClose: () => void }) {
 
   const handleStart = useCallback(async () => {
     const trimmed = scope.trim();
-    if (!trimmed) return;
+    if (!trimmed && staged.length === 0) return;
     setStarting(true);
     setError(null);
     try {
-      const { id } = await AnalyzerService.start(trimmed, instruction.trim() || undefined);
+      let target = trimmed;
+      if (staged.length > 0) {
+        // Browser-uploaded scope: stage the files server-side, then analyze the staged copy.
+        target = (await AnalyzerService.upload(staged.map((s) => s.file))).root;
+      }
+      const { id } = await AnalyzerService.start(target, instruction.trim() || undefined);
       setShowForm(false);
       setInstruction('');
+      setStaged([]);
       setSelectedId(id);
       await refresh();
     } catch (err) {
@@ -160,7 +188,7 @@ export function AnalyzerPanel({ onClose }: { onClose: () => void }) {
     } finally {
       setStarting(false);
     }
-  }, [scope, instruction, refresh]);
+  }, [scope, staged, instruction, refresh]);
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -242,9 +270,49 @@ export function AnalyzerPanel({ onClose }: { onClose: () => void }) {
                   type="text"
                   value={scope}
                   onChange={(e) => setScope(e.target.value)}
-                  placeholder="Scope directory (absolute path)…"
+                  placeholder="Scope directory (absolute path) — or upload files/folder below…"
                   className="w-full bg-gray-800/50 border border-gray-700/50 rounded-lg px-3 py-2 text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500/50 transition-colors"
                 />
+                <div className="flex gap-2">
+                  <label className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-700/50 bg-gray-800/50 hover:bg-gray-800 text-xs text-gray-300 cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5" /> Files
+                    <input
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => { addStagedFiles(e.target.files); e.target.value = ''; }}
+                    />
+                  </label>
+                  <label className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-700/50 bg-gray-800/50 hover:bg-gray-800 text-xs text-gray-300 cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5" /> Folder
+                    <input
+                      type="file"
+                      multiple
+                      className="hidden"
+                      {...({ webkitdirectory: '', directory: '' } as unknown as React.InputHTMLAttributes<HTMLInputElement>)}
+                      onChange={(e) => { addStagedFiles(e.target.files); e.target.value = ''; }}
+                    />
+                  </label>
+                </div>
+                {staged.length > 0 && (
+                  <div className="rounded-lg border border-gray-700/50 bg-gray-800/30 px-3 py-2 space-y-1 max-h-32 overflow-y-auto">
+                    <div className="text-[11px] text-gray-400">
+                      {staged.length} file{staged.length === 1 ? '' : 's'} staged ({formatBytes(staged.reduce((n, s) => n + s.file.size, 0))}) — uploaded on start
+                    </div>
+                    {staged.map((s, i) => (
+                      <div key={`${s.label}-${i}`} className="flex items-center justify-between gap-2 text-xs text-gray-300">
+                        <span className="truncate" title={s.label}>{s.label}</span>
+                        <button
+                          onClick={() => setStaged((prev) => prev.filter((_, j) => j !== i))}
+                          title="Remove"
+                          className="p-0.5 rounded hover:bg-gray-700 text-gray-500 hover:text-gray-300"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <textarea
                   value={instruction}
                   onChange={(e) => setInstruction(e.target.value)}
@@ -255,7 +323,7 @@ export function AnalyzerPanel({ onClose }: { onClose: () => void }) {
                 <div className="flex gap-2">
                   <button
                     onClick={() => void handleStart()}
-                    disabled={starting || !scope.trim()}
+                    disabled={starting || (!scope.trim() && staged.length === 0)}
                     className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm text-white transition-colors"
                   >
                     {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
