@@ -188,7 +188,7 @@ npx vitest run --reporter=verbose  # detailed output
 | `-TargetDir` | `C:\stepflow-builder` | Deployment location (must be outside the repo tree) |
 | `-Mode` | `Source` | `Source` = full working copy (compiles at the target); `Binary` = published runtimes only (nothing to compile, no Node.js or git at the target) |
 | `-Configuration` | `Both` | `Debug`, `Release`, or `Both` — backend, fake test host, and demo solution are built in each |
-| `-SelfContained` | off | Binary mode: bundle the win-x64 .NET runtime so the target needs no .NET install (~150 MB per app) |
+| `-SelfContained` | off | Binary mode: bundle the win-x64 .NET runtime so the target needs no .NET install (adds ~105 MB per app) |
 | `-Zip` | off | Also produce a ZIP in `deploy\` (source tree; `bin`/`obj`/`node_modules`/`dist` excluded, so it stays small) |
 | `-ZipPath` | auto | Explicit ZIP path |
 | `-SkipSmoke` | off | Skip the post-deploy backend smoke test (needs ports 5001/5101 free) |
@@ -209,7 +209,14 @@ Start a source deployment with its `start.ps1`: UI at `http://localhost:3001`, b
 
 Layout: `app\` (backend + built UI, served by the backend at `/`), `fake-api\` (fake test APIs), `start-binary.ps1`. Start with `.\start-binary.ps1`: UI + API at `http://localhost:5001`, fake APIs at `http://localhost:5095`.
 
-Without `-SelfContained` the target needs the .NET 10 runtime; with it the win-x64 runtime is bundled (~150 MB per app, runs on any Windows x64 machine). The smoke test covers both: `GET /api/flows` = 200 and the UI root = 200.
+Measured sizes (per app = `app\` or `fake-api\`; ZIP covers both):
+
+| Variant | Target needs | Per app | ZIP |
+|:--------|:-------------|:--------|:----|
+| Default (framework-dependent) | .NET 10 runtime | ~73 MB | ~51 MB |
+| `-SelfContained` | nothing — win-x64 runtime bundled | ~178 MB | ~143 MB |
+
+The self-contained variant was verified to run entirely on its bundled runtime (no modules loaded from a .NET install). The smoke test covers both variants: `GET /api/flows` = 200 and the UI root = 200.
 
 ---
 
