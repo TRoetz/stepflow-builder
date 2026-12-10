@@ -664,11 +664,9 @@ export default function App() {
           </div>
         )}
         {showAnalyzerPanel && (
-          <div className="app-properties">
             <Suspense fallback={null}>
               <AnalyzerPanel onClose={() => setShowAnalyzerPanel(false)} />
             </Suspense>
-          </div>
         )}
         {showDataExchangePanel && (
             <Suspense fallback={null}>

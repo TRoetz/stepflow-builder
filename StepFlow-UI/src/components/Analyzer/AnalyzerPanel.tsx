@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Telescope,
   Play,
@@ -76,6 +76,33 @@ export function AnalyzerPanel({ onClose }: { onClose: () => void }) {
   // Tool-log rows expanded by iteration (detail view)
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
+  // Panel width: draggable from the left edge, persisted across reloads.
+  const [width, setWidth] = useState(() => {
+    const saved = Number(localStorage.getItem('analyzer-panel-width'));
+    return saved >= 320 && saved <= 1400 ? saved : 420;
+  });
+  useEffect(() => {
+    localStorage.setItem('analyzer-panel-width', String(width));
+  }, [width]);
+
+  const startResize = (e: ReactPointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = width;
+    const max = Math.min(1400, window.innerWidth - 240);
+    const move = (ev: PointerEvent) => setWidth(Math.min(Math.max(startWidth + startX - ev.clientX, 320), max));
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
   const refresh = useCallback(async (): Promise<AnalyzerSessionSummary[]> => {
     try {
       const list = await AnalyzerService.list();
@@ -152,7 +179,18 @@ export function AnalyzerPanel({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <div className="w-96 bg-gray-900 border-l border-gray-800 flex flex-col h-full">
+    <div
+      className="relative shrink-0 bg-gray-900 border-l border-gray-800 flex flex-col h-full"
+      style={{ width }}
+    >
+      {/* Left-edge drag handle: widen the panel to claim more screen real estate */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        title="Drag to resize"
+        onPointerDown={startResize}
+        className="absolute left-0 top-0 bottom-0 z-10 w-1.5 -translate-x-1/2 cursor-col-resize hover:bg-indigo-500/40 active:bg-indigo-500/60"
+      />
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
         <div className="flex items-center gap-2">
