@@ -15,6 +15,7 @@ using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 using StepFunctionsApp.DataExchange;
 using StepFunctionsApp.Workspace;
+using StepFunctionsApp.Identity;
 namespace StepFunctionsApp;
 
 public class Program
@@ -207,6 +208,31 @@ public class Startup
         services.Configure<Analyzer.AnalyzerOptions>(_config.GetSection(Analyzer.AnalyzerOptions.SectionName));
         services.AddSingleton<Analyzer.IOpenAiChatClient, Analyzer.OpenAiChatClient>();
         services.AddSingleton<Analyzer.AnalyzerAgentService>();
+
+        // ── Identity & authorization ──
+        // Ports Windshift's account/authorization model (users, groups, scoped permissions, workspace roles,
+        // sessions, PATs). Mode "standalone" runs a local copy of the model; "windshift" makes a Windshift
+        // instance the identity master and validates credentials against it (a local shadow user is provisioned).
+        services.Configure<IdentityOptions>(_config.GetSection(IdentityOptions.SectionName));
+        services.AddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<IdentityOptions>>().Value;
+            var store = new IdentityStore(options.DatabasePath);
+            store.Initialize(); // idempotent schema creation + permission/role seed
+            return store;
+        });
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<IdentityOptions>>().Value);
+        services.AddSingleton<PermissionResolver>();
+        services.AddSingleton<IIdentityProvider>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<IdentityOptions>>().Value;
+            return options.IsIntegrationMode
+                ? new WindshiftIdentityProvider(options,
+                    provider.GetRequiredService<System.Net.Http.IHttpClientFactory>(),
+                    provider.GetRequiredService<ILogger<WindshiftIdentityProvider>>())
+                : new StandaloneIdentityProvider();
+        });
+        services.AddSingleton<IdentityService>();
     }
     public void Configure(IApplicationBuilder app, IHostEnvironment env)
     {
@@ -251,7 +277,7 @@ public class Startup
         app.ApplicationServices.GetRequiredService<Rules.NamedRuleManager>().SyncAllWithEngines();
 
         // Serve static files (JS, CSS) from dist/ directory
-        var distPath = Path.Combine(Directory.GetCurrentDirectory(), "dist");
+        var distPath = ResolveDistPath();
         if (Directory.Exists(distPath))
         {
             app.UseStaticFiles(new StaticFileOptions
@@ -265,6 +291,9 @@ public class Startup
         app.UseStaticFiles();
         
         app.UseRouting();
+
+        // Resolve the authenticated principal (session cookie or PAT bearer) for identity-aware endpoints.
+        app.UseMiddleware<AuthMiddleware>();
         // Scoped business-unit/project ports: serve only that node's dynamic API surface plus health; everything else 404s.
         var hostingOptions = app.ApplicationServices.GetRequiredService<DynamicApiHostingOptions>();
         app.Use(async (context, next) =>
@@ -345,6 +374,32 @@ public class Startup
                 return Task.CompletedTask;
             });
         });
+    }
+
+
+    /// <summary>
+    /// Resolves the built UI directory: the canonical `dist` next to the process CWD
+    /// first, then walking up from CWD for a `dist` or a sibling `StepFlow-UI/dist`.
+    /// Dev runs from bin/... or any subdirectory then still serve the real UI
+    /// instead of the "Builder HTML not found" fallback page.
+    /// </summary>
+    private static string ResolveDistPath()
+    {
+        var cwd = Directory.GetCurrentDirectory();
+        var local = Path.Combine(cwd, "dist");
+        if (Directory.Exists(local)) return local;
+        var dir = cwd;
+        for (var depth = 0; depth < 6; depth++)
+        {
+            var parent = Directory.GetParent(dir);
+            if (parent == null) break;
+            dir = parent.FullName;
+            var candidate = Path.Combine(dir, "dist");
+            if (Directory.Exists(candidate)) return candidate;
+            candidate = Path.Combine(dir, "StepFlow-UI", "dist");
+            if (Directory.Exists(candidate)) return candidate;
+        }
+        return local; // keep the original path so the fallback message stays accurate
     }
 
     private string GetBuilderHtml(string distPath)
