@@ -64,6 +64,24 @@ if (-not (Test-Path (Join-Path $uiRoot 'node_modules'))) {
     Write-Host ''
 }
 
+# --- Sync built UI for the backend's single-process mode (port 5001) ---------
+# The backend serves {its CWD}/dist. npm run build's postbuild step normally
+# keeps that copy current; here we heal stale or missing copies at startup so
+# port 5001 never serves the "Builder HTML not found" fallback.
+$uiDist = Join-Path $uiRoot 'dist'
+$backendDist = Join-Path $backendRoot 'dist'
+if (Test-Path (Join-Path $uiDist 'index.html')) {
+    robocopy $uiDist $backendDist /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        Write-Host "  Warning: UI dist sync to backend failed (robocopy exit $LASTEXITCODE); port 5001 may serve stale UI." -ForegroundColor Yellow
+    }
+} else {
+    Write-Host '  Frontend not built yet - running npm run build...' -ForegroundColor Yellow
+    Push-Location $uiRoot
+    npm run build
+    Pop-Location
+}
+
 # Start .NET 10 Backend in separate terminal window
 Write-Host '  Starting .NET 10 Execution Engine...' -ForegroundColor Cyan
 Start-Process dotnet -ArgumentList "run", "--project", $backendRoot -WorkingDirectory $backendRoot
