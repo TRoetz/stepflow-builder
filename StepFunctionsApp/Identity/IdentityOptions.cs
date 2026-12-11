@@ -47,5 +47,12 @@ public class IdentityOptions
 
         /// <summary>Per-call timeout for introspection requests.</summary>
         public int TimeoutSeconds { get; set; } = 30;
+
+        /// <summary>TTL (seconds) for cached Windshift bearer resolutions, keyed by token hash (mirrors AWP's resolver).</summary>
+        public int CacheSeconds { get; set; } = 60;
+
+        /// <summary>StepFlow's service PAT (agent user carrying identity:introspect) used to authenticate
+        /// introspection calls; the token to resolve rides in the body. Introspection fails closed without it.</summary>
+        public string? ServiceToken { get; set; }
     }
 }

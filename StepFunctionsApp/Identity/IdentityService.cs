@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using Newtonsoft.Json;
 
 namespace StepFunctionsApp.Identity;
@@ -22,6 +24,12 @@ public class IdentityService
     private readonly PermissionResolver _resolver;
     private readonly IdentityOptions _options;
     private readonly IIdentityProvider _identityProvider;
+
+    /// <summary>
+    /// Cache of Windshift bearer resolutions (integration mode), keyed by SHA-256 of the token — mirrors
+    /// AWP's WindshiftIdentityResolver. Positive results only; entries expire lazily after Identity:Windshift:CacheSeconds.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, (AuthenticatedPrincipal Principal, DateTime ExpiresAt)> _windshiftPrincipalCache = new();
 
     public IdentityService(IdentityStore store, PermissionResolver resolver, IdentityOptions options, IIdentityProvider? identityProvider = null)
     {
@@ -160,28 +168,88 @@ public class IdentityService
     /// <summary>
     /// Resolves the principal for a presented credential. Bearer (PAT) wins over cookie session.
     /// Returns null when no credential is present; throws nothing — an invalid credential yields null.
+    /// In Windshift integration mode a bearer token that is not a local PAT is resolved through Windshift's
+    /// introspection endpoint (GET /api/auth/introspect) and mapped onto a local shadow user; resolved
+    /// principals are cached briefly, keyed by token hash (Identity:Windshift:CacheSeconds). Local session
+    /// cookies and local PATs resolve identically in both modes. Fail closed: an unverifiable bearer yields
+    /// null — it never authenticates.
     /// </summary>
-    public AuthenticatedPrincipal? Authenticate(string? sessionToken, string? bearerToken)
+    public async Task<AuthenticatedPrincipal?> AuthenticateAsync(string? sessionToken, string? bearerToken, CancellationToken ct = default)
     {
         if (!string.IsNullOrEmpty(bearerToken))
         {
-            var token = _store.GetTokenByHash(IdentityCrypto.HashToken(bearerToken));
-            if (token == null) return null;
-            var user = _store.GetUserById(token.UserId);
-            if (user == null || !user.IsActive) return null;
-            _store.TouchTokenLastUsed(token.Id);
-            return ResolvePrincipalForToken(user, token);
+            var local = AuthenticateLocalBearer(bearerToken);
+            if (local != null) return local; // a local PAT wins in both modes
+            if (_options.IsIntegrationMode && _identityProvider.IsConfigured)
+                return await ResolveWindshiftBearerAsync(bearerToken, ct);
+            return null;
         }
 
-        if (!string.IsNullOrEmpty(sessionToken))
+        return AuthenticateLocalSession(sessionToken);
+    }
+
+    private AuthenticatedPrincipal? AuthenticateLocalBearer(string bearerToken)
+    {
+        var token = _store.GetTokenByHash(IdentityCrypto.HashToken(bearerToken));
+        if (token == null) return null;
+        var user = _store.GetUserById(token.UserId);
+        if (user == null || !user.IsActive) return null;
+        _store.TouchTokenLastUsed(token.Id);
+        return ResolvePrincipalForToken(user, token);
+    }
+
+    private AuthenticatedPrincipal? AuthenticateLocalSession(string? sessionToken)
+    {
+        if (string.IsNullOrEmpty(sessionToken)) return null;
+        var session = _store.GetActiveSession(sessionToken);
+        if (session == null) return null;
+        var user = _store.GetUserById(session.UserId);
+        return user != null && user.IsActive ? _resolver.Resolve(user, "session") : null;
+    }
+
+    /// <summary>
+    /// Resolves a Windshift-issued bearer token through introspection, caching the resulting principal briefly
+    /// (keyed by token hash, mirroring AWP's WindshiftIdentityResolver). Fail closed: invalid token, unparseable
+    /// response, or unreachable master yield null.
+    /// </summary>
+    private async Task<AuthenticatedPrincipal?> ResolveWindshiftBearerAsync(string bearerToken, CancellationToken ct)
+    {
+        var cacheKey = IdentityCrypto.HashToken(bearerToken);
+        if (_windshiftPrincipalCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > DateTime.UtcNow)
+            return cached.Principal;
+
+        var introspection = await _identityProvider.IntrospectTokenAsync(bearerToken, ct);
+        if (introspection == null || string.IsNullOrWhiteSpace(introspection.Username)) return null;
+
+        var principal = MapWindshiftPrincipal(introspection);
+        var ttl = TimeSpan.FromSeconds(Math.Max(1, _options.Windshift.CacheSeconds));
+        _windshiftPrincipalCache[cacheKey] = (principal, DateTime.UtcNow.Add(ttl));
+        return principal;
+    }
+
+    /// <summary>
+    /// Maps an introspected Windshift identity onto the local principal model: provisions/refreshes a local
+    /// shadow user (so grants, groups, and roles hang off a stable record — the same path the Windshift
+    /// password-proxy login uses), resolves the local baseline, then merges Windshift's asserted effective
+    /// permissions and memberships on top — Windshift is the master for both.
+    /// </summary>
+    private AuthenticatedPrincipal MapWindshiftPrincipal(WindshiftTokenIntrospection introspection)
+    {
+        var user = EnsureExternalUser(new ExternalIdentity
         {
-            var session = _store.GetActiveSession(sessionToken);
-            if (session == null) return null;
-            var user = _store.GetUserById(session.UserId);
-            return user != null && user.IsActive ? _resolver.Resolve(user, "session") : null;
-        }
+            Username = introspection.Username!,
+            Email = introspection.Email ?? "",
+            IsAdmin = introspection.HasSystemAdmin,
+        });
 
-        return null;
+        var principal = _resolver.Resolve(user, "windshift");
+        foreach (var key in introspection.Permissions) principal.GlobalPermissions.Add(key);
+        foreach (var group in introspection.Groups)
+            if (!principal.Groups.Contains(group.Name, StringComparer.OrdinalIgnoreCase))
+                principal.Groups.Add(group.Name);
+        if (introspection.HasSystemAdmin) principal.IsSystemAdmin = true;
+        principal.IsAgent = introspection.IsAgent;
+        return principal;
     }
 
     /// <summary>Effective principal for a PAT, with the token's own scope applied as a cap on global permissions.</summary>

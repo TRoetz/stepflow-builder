@@ -6,10 +6,13 @@ using Microsoft.Extensions.Options;
 namespace StepFunctionsApp.Identity;
 
 /// <summary>
-/// Resolves the authenticated principal from a session cookie or PAT bearer token and stashes it on
-/// HttpContext.Items so controllers and filters can authorize. When Identity:Enforce is true, requests to
-/// protected routes without a valid principal get 401; otherwise the principal is simply absent and the
-/// app's existing open behavior is preserved for current consumers (the integration harness, existing tests).
+/// Resolves the authenticated principal from a session cookie, a local PAT bearer, or — in Windshift
+/// integration mode — a Windshift-issued bearer token (PAT / OAuth crw_) resolved through Windshift's
+/// introspection endpoint, and stashes it on HttpContext.Items so controllers and filters can authorize.
+/// When Identity:Enforce is true, requests to protected routes without a valid principal get 401;
+/// otherwise the principal is simply absent and the app's existing open behavior is preserved for current
+/// consumers (the integration harness, existing tests). Fail closed: an unverifiable Windshift bearer
+/// yields no principal.
 /// </summary>
 public class AuthMiddleware
 {
@@ -40,7 +43,7 @@ public class AuthMiddleware
         var sessionToken = context.Request.Cookies[_options.SessionCookieName];
         var bearer = GetBearer(context.Request);
 
-        var principal = identity.Authenticate(sessionToken, bearer);
+        var principal = await identity.AuthenticateAsync(sessionToken, bearer, context.RequestAborted);
         if (principal != null) context.Items[ItemKey] = principal;
 
         if (_options.Enforce && principal == null && !IsAnonymous(context.Request.Path))
