@@ -54,7 +54,7 @@ namespace StepFunctionsApp.StepFunctions
                 // Re-registering a known id (recovery re-registration): replace the definition in place.
                 var existing = _stateMachines.TryGetValue(id, out var found) ? found : new StoredStateMachine { Id = id };
                 existing.Name = name;
-                existing.Description = description ?? existing.Description;
+                existing.Description = FlowDescriptor.ResolveDescription(definition, description ?? existing.Description);
                 existing.Definition = definition;
                 existing.UpdatedAt = DateTime.UtcNow;
                 _stateMachines[id] = existing;
@@ -64,7 +64,7 @@ namespace StepFunctionsApp.StepFunctions
             if (_stateMachines.TryGetValue(name, out var byName))
             {
                 byName.Definition = definition;
-                byName.Description = description ?? byName.Description;
+                byName.Description = FlowDescriptor.ResolveDescription(definition, description ?? byName.Description);
                 byName.UpdatedAt = DateTime.UtcNow;
                 _logger.LogInformation("Updated existing state machine: {Name} (Id: {Id})", name, byName.Id);
                 return byName;
@@ -73,7 +73,7 @@ namespace StepFunctionsApp.StepFunctions
             var sm = new StoredStateMachine
             {
                 Name = name,
-                Description = description,
+                Description = FlowDescriptor.ResolveDescription(definition, description),
                 Definition = definition
             };
             _stateMachines[sm.Id] = sm;
@@ -206,11 +206,30 @@ namespace StepFunctionsApp.StepFunctions
                 try
                 {
                     var json = File.ReadAllText(file);
-                    var definition = JsonConvert.DeserializeObject<StateMachineDefinition>(json);
+                    // Seed files may carry their own name/description; the file name is
+                    // only the fallback identity. Missing descriptions are derived from
+                    // the states by RegisterStateMachine.
+                    string? docName = null;
+                    string? docDescription = null;
+                    StateMachineDefinition? definition = null;
+                    try
+                    {
+                        var doc = JObject.Parse(json);
+                        docName = doc["name"]?.ToString();
+                        docDescription = doc["description"]?.ToString();
+                        definition = doc.ToObject<StateMachineDefinition>();
+                    }
+                    catch (JsonReaderException)
+                    {
+                        definition = JsonConvert.DeserializeObject<StateMachineDefinition>(json);
+                    }
+
                     if (definition != null)
                     {
-                        var name = Path.GetFileNameWithoutExtension(file);
-                        RegisterStateMachine(name, definition);
+                        var name = string.IsNullOrWhiteSpace(docName)
+                            ? Path.GetFileNameWithoutExtension(file)
+                            : docName!.Trim();
+                        RegisterStateMachine(name, definition, docDescription);
                     }
                 }
                 catch (Exception ex)

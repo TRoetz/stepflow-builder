@@ -59,8 +59,10 @@ the proposed StepFlow system (flows as nodes or subgraphs, edges labeled with th
 control flow between them). Use ```mermaid fenced code blocks — no other diagram syntax.
 Explore with list_directory, search_files, read_file and sql_query before writing anything.
 Use list_flows/get_flow to see what already exists. Do NOT save flows unless the instruction
-explicitly asks you to. Never ask questions; make reasonable assumptions and record them in the
-report. When both artifacts are submitted, reply with a short plain-text summary.";
+explicitly asks you to. When you do save one, give it a descriptive kebab-case name and a
+one-to-two sentence description — never generic names or empty descriptions. Never ask
+questions; make reasonable assumptions and record them in the report. When both artifacts
+are submitted, reply with a short plain-text summary.";
 
         private const int ToolResultLimit = 8000;    // tool result truncation fed back to the model
         private const int ToolLogLimit = 2000;       // truncation for the persisted session tool log
@@ -621,9 +623,9 @@ report. When both artifacts are submitted, reply with a short plain-text summary
                         ["type"] = "object",
                         ["properties"] = new JObject
                         {
-                            ["name"] = new JObject { ["type"] = "string", ["description"] = "Unique flow name" },
+                            ["name"] = new JObject { ["type"] = "string", ["description"] = "Unique flow name — descriptive kebab-case saying what the flow does (e.g. fetch-and-price-orders), not a generic name" },
                             ["statesJson"] = new JObject { ["type"] = "string", ["description"] = "ASL states object as a JSON string: { \"<stateName>\": { \"type\": \"Task\", ... }, ... }" },
-                            ["description"] = new JObject { ["type"] = "string", ["description"] = "Optional human-readable description" }
+                            ["description"] = new JObject { ["type"] = "string", ["description"] = "One or two sentences describing what the flow does end to end (recommended — derived summaries are a fallback, not a substitute)" }
                         },
                         ["required"] = new JArray { "name", "statesJson" }
                     }

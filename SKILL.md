@@ -111,6 +111,7 @@ Conventions that matter when calling these tools:
 - All ten state types (§3) — including `HumanTask` and `FormCapture` — work in MCP-saved definitions. A `run_flow` that hits a pending one returns **status `Suspended`**; complete it headlessly with `complete_human_task` (plain tasks) or `submit_form_capture` (form-bound), then poll `get_execution` until terminal (§5). The REST routes and file drop work in parallel, and the engine auto-resumes suspended executions on app restart.
 - Definitions round-trip with the React UI: camelCase keys, dictionary keys (state names) keep their original casing.
 - **MCP `save_flow` persists** to the workspace sub-project (§7) — it survives restarts and shows in the UI catalog. The raw REST `POST /api/flows` registers into memory only and vanishes on restart; seeded `Flows/*.json` load at startup, and workspace sub-project saves persist to disk under `<sub>/flows/{flowId}/`.
+- **Flow names and descriptions are never blank**: give `save_flow` a descriptive kebab-case name and a one-or-two-sentence `description`. When `description` is omitted the engine derives a one-line summary from the states (counts, resources called, sub-flows, approvals, retry/catch rules); seed and workspace JSON files may carry their own `name`/`description` fields, which win over the file name and the derived summary.
 
 Manual call without an MCP client:
 
