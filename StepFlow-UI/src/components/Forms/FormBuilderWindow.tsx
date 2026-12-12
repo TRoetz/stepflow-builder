@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import Editor from '@monaco-editor/react';
 import { Plus, Trash2, Save, FileJson, AlertCircle, ArrowLeft, Braces, Rocket, Sparkles, X } from 'lucide-react';
 import {
@@ -14,6 +14,8 @@ import type { AiFormPlan } from '@services/aiFormBuilder';
 import { useAutoLayout } from '@hooks/useAutoLayout';
 import { AiFormBuildModal } from './AiFormBuildModal';
 import { FormRenderer } from './FormRenderer';
+import { FormDesigner } from './FormDesigner';
+import type { PageModel } from './formModel';
 import { showToast } from '@stores/useToastStore';
 
 // ═══════════════════════════════════════════════════════════
@@ -131,6 +133,10 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
   const [formMeta, setFormMeta] = useState({ formId: '', title: 'New Form', description: '', attributeDomainName: '' });
   const [pageJson, setPageJson] = useState(NEW_PAGE_TEMPLATE);
   const [isDirty, setIsDirty] = useState(false);
+  // ── Form editing mode + new-form guidance ────────────────────────────────
+  const [showJson, setShowJson] = useState(false);
+  const [newVersionOf, setNewVersionOf] = useState<string | null>(null);
+  const [autoBindDomain, setAutoBindDomain] = useState(false);
 
   // ── Domains state ─────────────────────────────────────────────────────────
   const [domains, setDomains] = useState<AttributeDomainEntry[]>([]);
@@ -187,6 +193,7 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
       attributeDomainName: def.attributeDomainName ?? ''
     });
     setPageJson(JSON.stringify(def.page ?? {}, null, 2));
+    setNewVersionOf(null);
     setIsDirty(false);
   }, []);
 
@@ -195,7 +202,25 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
     setFormMeta({ formId: '', title: 'New Form', description: '', attributeDomainName: '' });
     setPageJson(NEW_PAGE_TEMPLATE);
     setIsDirty(true);
+    setNewVersionOf(null);
   }, []);
+
+  /** Load an existing form's current version as a new-version draft; save publishes v(max+1). */
+  const handleStartNewVersionOf = useCallback((formId: string) => {
+    const def = forms.find((f) => f.formId === formId && f.isCurrentVersion) ?? forms.find((f) => f.formId === formId);
+    if (!def) return;
+    setSelectedFormKey(null);
+    setFormMeta({
+      formId: def.formId,
+      title: def.title ?? '',
+      description: def.description ?? '',
+      attributeDomainName: def.attributeDomainName ?? ''
+    });
+    setPageJson(JSON.stringify(def.page ?? {}, null, 2));
+    setNewVersionOf(def.formId);
+    setIsDirty(true);
+  }, [forms]);
+
 
   /** Apply an AI-generated plan: form draft into the editor, domain persisted (or queued for review), flow offered on canvas. */
   const handleAiGenerated = useCallback(async (plan: AiFormPlan) => {
@@ -208,6 +233,7 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
     });
     setPageJson(JSON.stringify(plan.form.page, null, 2));
     setIsDirty(true);
+    setNewVersionOf(null);
 
     const domainName = plan.domain?.attributeDomain?.attributeDomainName;
     if (plan.domain && domainName) {
@@ -262,13 +288,16 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       // Save upserts the version being edited (new drafts start at v1).
-      const version = selectedForm?.version ?? '1';
+      const baseVersions = newVersionOf ? forms.filter((f) => f.formId === newVersionOf).map((f) => f.version) : [];
+      const version = newVersionOf ? String(maxVersionInt(baseVersions) + 1) : (selectedForm?.version ?? '1');
       const res = await FormService.saveForm({
         formId: formMeta.formId.trim(),
         title: formMeta.title,
         description: formMeta.description || null,
         attributeDomainName: formMeta.attributeDomainName || null,
-        schemaDefinitionName: selectedForm?.schemaDefinitionName ?? null,
+        schemaDefinitionName: newVersionOf
+          ? (forms.find((f) => f.formId === newVersionOf && f.isCurrentVersion)?.schemaDefinitionName ?? null)
+          : (selectedForm?.schemaDefinitionName ?? null),
         version,
         isCurrentVersion: true,
         page
@@ -277,12 +306,13 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
       showToast({ type: 'success', message: `Form "${formMeta.formId}" v${res.version ?? version} saved` });
       await loadAll();
       setSelectedFormKey(formKey(res.formId ?? formMeta.formId.trim(), res.version ?? version));
+      setNewVersionOf(null);
     } catch (err) {
       showToast({ type: 'error', message: errorMessage(err) });
     } finally {
       setBusy(false);
     }
-  }, [formMeta, pageJson, selectedForm, loadAll]);
+  }, [formMeta, pageJson, selectedForm, forms, newVersionOf, loadAll]);
 
   const handlePublishNewVersion = useCallback(async () => {
     if (!selectedForm || !selectedForm.isCurrentVersion) return;
@@ -378,6 +408,11 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
     try {
       await FormService.saveDomain(domainDraft);
       setSelectedDomainName(name);
+      if (autoBindDomain) {
+        setFormMeta((m) => ({ ...m, attributeDomainName: name }));
+        setAutoBindDomain(false);
+        setTab('forms');
+      }
       showToast({ type: 'success', message: `Domain "${name}" saved` });
       await loadAll();
     } catch (err) {
@@ -385,7 +420,7 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
     } finally {
       setBusy(false);
     }
-  }, [domainDraft, loadAll]);
+  }, [domainDraft, autoBindDomain, loadAll]);
 
   const handleDeleteDomain = useCallback(async () => {
     if (!selectedDomainName) return;
@@ -494,16 +529,16 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
     }
   }, [selectedSchema, loadAll]);
 
-  // ── Preview derivation (forms tab) ────────────────────────────────────────
-  let previewPage: Record<string, unknown> | null = null;
-  let previewError: string | null = null;
-  try {
-    const parsed = JSON.parse(pageJson) as Record<string, unknown>;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) previewPage = parsed;
-    else previewError = 'Page must be a JSON object';
-  } catch (err) {
-    previewError = errorMessage(err);
-  }
+  // ── Page document: one parse feeding the designer and the live preview ───
+  const { pageModel, previewError } = useMemo<{ pageModel: PageModel | null; previewError: string | null }>(() => {
+    try {
+      const parsed = JSON.parse(pageJson) as Record<string, unknown>;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return { pageModel: parsed, previewError: null };
+      return { pageModel: null, previewError: 'Page must be a JSON object' };
+    } catch (err) {
+      return { pageModel: null, previewError: errorMessage(err) };
+    }
+  }, [pageJson]);
 
   const selectedDomainEntry = domains.find((d) => d.attributeDomain?.attributeDomainName === formMeta.attributeDomainName);
   const previewAttributes: EntityAttributeData[] = selectedDomainEntry?.attributeDomain?.attributes ?? [];
@@ -566,6 +601,13 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
                     {g.versions.length > 1 && (
                       <span className="text-[9px] px-1 py-0.5 rounded bg-gray-800 text-gray-400 shrink-0">{g.versions.length} versions</span>
                     )}
+                    <button
+                      onClick={() => handleStartNewVersionOf(g.formId)}
+                      title="Create a new version of this form"
+                      className="text-[9px] px-1 py-0.5 rounded border border-gray-700 text-gray-400 hover:text-emerald-300 hover:border-emerald-800 transition-colors shrink-0"
+                    >
+                      ＋v
+                    </button>
                   </div>
                   {g.attributeDomainName && (
                     <div className="text-[10px] text-gray-500 truncate mt-0.5">→ {g.attributeDomainName}</div>
@@ -608,6 +650,47 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
                     </button>
                   </div>
                 )}
+                {!editingExistingForm && (
+                  <div className="mx-3 mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 flex items-center gap-2 flex-wrap">
+                    {newVersionOf ? (
+                      <span>
+                        New version of <b>{newVersionOf}</b> — saving publishes v
+                        {maxVersionInt(forms.filter((f) => f.formId === newVersionOf).map((f) => f.version)) + 1}.
+                      </span>
+                    ) : (
+                      <>
+                        {formMeta.attributeDomainName ? (
+                          <span className="flex-1 min-w-0">
+                            New form draft — will bind to <b>{formMeta.attributeDomainName}</b> on save.
+                          </span>
+                        ) : (
+                          <>
+                            <span className="flex-1 min-w-0">
+                              New forms bind to an attribute domain (with a schema) — pick one above, create one here, or version an existing form instead.
+                            </span>
+                            <button
+                              onClick={() => { setAutoBindDomain(true); startNewDomain(); setTab('domains'); }}
+                              title="Opens the Domains tab; the saved domain binds to this draft automatically"
+                              className="shrink-0 px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-600/40 text-amber-100 border border-amber-600/50 transition-colors"
+                            >
+                              Create domain + schema
+                            </button>
+                          </>
+                        )}
+                        <select
+                          value=""
+                          onChange={(e) => e.target.value && handleStartNewVersionOf(e.target.value)}
+                          className="shrink-0 bg-gray-800 border border-amber-600/50 rounded px-2 py-1 text-[11px] text-amber-100 focus:outline-none"
+                        >
+                          <option value="">Version an existing form…</option>
+                          {formGroups.map((g) => (
+                            <option key={g.formId} value={g.formId}>{g.title || g.formId}</option>
+                          ))}
+                        </select>
+                      </>
+                    )}
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-2 p-3 border-b border-gray-800">
                   <input
                     className="bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-emerald-500 disabled:opacity-50"
@@ -646,39 +729,69 @@ export function FormBuilderWindow({ onClose }: { onClose: () => void }) {
                         v{selectedForm!.version} {isCurrentVersion ? '· current' : '· read-only history'}
                       </span>
                     ) : (
-                      <span className="text-[10px] px-2 py-1 rounded border bg-gray-900 text-gray-400 border-gray-700 whitespace-nowrap">new form → v1</span>
+                      <span className="text-[10px] px-2 py-1 rounded border bg-gray-900 text-gray-400 border-gray-700 whitespace-nowrap">
+                        {newVersionOf
+                          ? `new version of ${newVersionOf} → v${maxVersionInt(forms.filter((f) => f.formId === newVersionOf).map((f) => f.version)) + 1}`
+                          : 'new form → v1'}
+                      </span>
                     )}
                   </div>
                 </div>
 
-                {/* Page JSON editor + live preview */}
+                {/* Designer / JSON toggle + live preview */}
+                <div className="flex items-center gap-1 px-3 py-1.5 border-b border-gray-800">
+                  {(['design', 'json'] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setShowJson(m === 'json')}
+                      title={m === 'json' ? 'Edit the raw page document' : 'Compose with drag & drop'}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium capitalize transition-colors ${
+                        showJson === (m === 'json')
+                          ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-700/50'
+                          : 'text-gray-400 hover:text-gray-200 border border-transparent'
+                      }`}
+                    >
+                      {m === 'json' && <Braces className="w-3 h-3" />}
+                      {m}
+                    </button>
+                  ))}
+                  {!showJson && isCurrentVersion && <span className="text-[10px] text-gray-500">JSON hidden — toggle to edit the raw document</span>}
+                </div>
                 <div className="flex-1 min-h-0 flex">
-                  <div className="w-1/2 border-r border-gray-800 min-h-0">
-                    {isCurrentVersion ? (
-                      <Editor
-                        height="100%"
-                        defaultLanguage="json"
-                        theme="vs-dark"
-                        value={pageJson}
-                        onChange={(v) => { setPageJson(v ?? ''); setIsDirty(true); }}
-                        options={{ minimap: { enabled: false }, fontSize: 12, lineNumbers: 'off', scrollBeyondLastLine: false }}
-                      />
+                  <div className="flex-1 min-w-0 min-h-0 border-r border-gray-800">
+                    {showJson ? (
+                      isCurrentVersion ? (
+                        <Editor
+                          height="100%"
+                          defaultLanguage="json"
+                          theme="vs-dark"
+                          value={pageJson}
+                          onChange={(v) => { setPageJson(v ?? ''); setIsDirty(true); }}
+                          options={{ minimap: { enabled: false }, fontSize: 12, lineNumbers: 'off', scrollBeyondLastLine: false }}
+                        />
+                      ) : (
+                        <div className="h-full overflow-auto p-3">
+                          <pre className="text-xs font-mono text-gray-400 whitespace-pre-wrap">{pageJson}</pre>
+                        </div>
+                      )
                     ) : (
-                      <div className="h-full overflow-auto p-3">
-                        <pre className="text-xs font-mono text-gray-400 whitespace-pre-wrap">{pageJson}</pre>
-                      </div>
+                      <FormDesigner
+                        page={pageModel}
+                        readOnly={!isCurrentVersion}
+                        onChange={(next) => { setPageJson(JSON.stringify(next, null, 2)); setIsDirty(true); }}
+                      />
                     )}
                   </div>
                   {/* Live preview */}
-                  <div className="w-1/2 overflow-y-auto p-3">
+                  <div className="w-80 shrink-0 overflow-y-auto p-3">
                     <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide mb-2">Live Preview</p>
                     {previewError ? (
                       <div className="flex items-start gap-2 text-xs text-red-400 bg-red-950/30 border border-red-900 rounded p-2">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>{previewError}</span>
                       </div>
-                    ) : previewPage ? (
-                      <FormRenderer page={previewPage} values={{}} attributes={previewAttributes} readOnly />
+                    ) : pageModel ? (
+                      <FormRenderer page={pageModel} values={{}} attributes={previewAttributes} readOnly />
                     ) : null}
                   </div>
                 </div>
