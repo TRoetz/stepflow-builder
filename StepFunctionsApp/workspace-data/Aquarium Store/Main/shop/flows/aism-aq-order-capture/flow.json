@@ -1,0 +1,1 @@
+{"startAt":"Capture","states":{"Capture":{"type":"FormCapture","next":"Done","task":{"formId":"aism-aq-order-form","title":"Aquarium order capture","assignee":""},"completion":{"Type":"form"},"resultPath":"$.captured"},"Done":{"type":"Succeed"}}}

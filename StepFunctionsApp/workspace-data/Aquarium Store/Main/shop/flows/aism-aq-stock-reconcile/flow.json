@@ -1,0 +1,1 @@
+{"startAt":"Import","states":{"Import":{"Type":"Task","Resource":"dataexchange://aism-aq-fish-import","Parameters":{},"ResultSelector":{"rowsIn.$":"$.rowsIn","rowsOut.$":"$.rowsOut"},"Next":"Done"},"Done":{"Type":"Succeed"}}}

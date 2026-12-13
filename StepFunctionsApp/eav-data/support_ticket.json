@@ -1,0 +1,48 @@
+[
+  {
+    "RowKeyId": "T-1",
+    "EntityId": null,
+    "EntityType": "support_ticket",
+    "SourceTaskId": null,
+    "CapturedAtUtc": "2026-12-13T03:26:45.0607989Z",
+    "Values": {
+      "ticketId": "T-1",
+      "subject": "Billing wrong",
+      "tier": "3",
+      "extra": "merge",
+      "decisionRoute": "high_tier",
+      "decisionStatus": "Succeeded",
+      "decisionError": ""
+    }
+  },
+  {
+    "RowKeyId": "T-2",
+    "EntityId": null,
+    "EntityType": "support_ticket",
+    "SourceTaskId": null,
+    "CapturedAtUtc": "2026-12-13T03:26:45.062647Z",
+    "Values": {
+      "ticketId": "T-2",
+      "subject": "How-to question",
+      "tier": "1",
+      "decisionRoute": "",
+      "decisionStatus": "skipped",
+      "decisionError": ""
+    }
+  },
+  {
+    "RowKeyId": "T-3",
+    "EntityId": null,
+    "EntityType": "support_ticket",
+    "SourceTaskId": null,
+    "CapturedAtUtc": "2026-12-13T03:29:51.0148871Z",
+    "Values": {
+      "ticketId": "T-3",
+      "subject": "Refund please",
+      "tier": "3",
+      "decisionRoute": "high_tier",
+      "decisionStatus": "Succeeded",
+      "decisionError": ""
+    }
+  }
+]

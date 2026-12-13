@@ -1,0 +1,6 @@
+{
+  "name": "aquarium-stock-reconcile",
+  "description": "Runs the DataExchange fish-import pipeline and reports rows in/out (proves dataexchange:// from ASL).",
+  "createdAt": "2026-12-13T07:58:41.3233689Z",
+  "updatedAt": "2026-12-13T08:19:49.7485171Z"
+}

@@ -1,0 +1,71 @@
+[
+  {
+    "RowKeyId": "bdab7105eab64037b8c71e2f08c86ca9",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": null,
+    "CapturedAtUtc": "2026-12-13T08:19:49.8300441Z",
+    "Values": {
+      "ORDER-ID": "AQO-9001",
+      "TANK-SKU": "AQ-T-301",
+      "CUSTOMER": "Maria's Fish Corner",
+      "SIZE-LITRES": 60,
+      "GLASS": "low-iron",
+      "CURRENCY": "EUR",
+      "REQUESTED": "2026-12-01",
+      "orderId": "AQO-9001",
+      "tankSku": "AQ-T-301",
+      "customer": "MARIA'S FISH CORNER",
+      "sizeLitres": 60,
+      "glass": "low-iron",
+      "currency": "EUR",
+      "requested": "2026-12-01"
+    }
+  },
+  {
+    "RowKeyId": "b867bfa952bb476f9d84b6bcd3cd95e3",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": null,
+    "CapturedAtUtc": "2026-12-13T08:19:49.8314433Z",
+    "Values": {
+      "ORDER-ID": "AQO-9002",
+      "TANK-SKU": "AQ-T-303",
+      "CUSTOMER": "Reef World Amsterdam",
+      "SIZE-LITRES": 90,
+      "GLASS": "starphire",
+      "CURRENCY": "EUR",
+      "REQUESTED": "2026-12-03",
+      "orderId": "AQO-9002",
+      "tankSku": "AQ-T-303",
+      "customer": "REEF WORLD AMSTERDAM",
+      "sizeLitres": 90,
+      "glass": "starphire",
+      "currency": "EUR",
+      "requested": "2026-12-03"
+    }
+  },
+  {
+    "RowKeyId": "ca79500ceca34474b6b7b50f1facce00",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": null,
+    "CapturedAtUtc": "2026-12-13T08:19:49.8348394Z",
+    "Values": {
+      "ORDER-ID": "AQO-9003",
+      "TANK-SKU": "AQ-T-304",
+      "CUSTOMER": "Tommi's Desk",
+      "SIZE-LITRES": 30,
+      "GLASS": "low-iron",
+      "CURRENCY": "EUR",
+      "REQUESTED": "2026-12-05",
+      "orderId": "AQO-9003",
+      "tankSku": "AQ-T-304",
+      "customer": "TOMMI'S DESK",
+      "sizeLitres": 30,
+      "glass": "low-iron",
+      "currency": "EUR",
+      "requested": "2026-12-05"
+    }
+  }
+]

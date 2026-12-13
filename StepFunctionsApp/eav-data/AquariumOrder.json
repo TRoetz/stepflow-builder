@@ -1,0 +1,72 @@
+[
+  {
+    "RowKeyId": "e0e661fce38b42479144ee410813cbc0",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": "7cf51174",
+    "CapturedAtUtc": "2026-12-13T05:17:07.8746967Z",
+    "Values": {
+      "orderId": "AQO-9199",
+      "customer": "Scenario Seven",
+      "sku": "AQ-F-103",
+      "qty": 2.0,
+      "notes": "reproducible demo run"
+    }
+  },
+  {
+    "RowKeyId": "90e729a8b85447beb5bbfa41abffd5b9",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": "7262f851",
+    "CapturedAtUtc": "2026-12-13T05:17:14.1080002Z",
+    "Values": {
+      "orderId": "AQO-9199",
+      "customer": "Scenario Seven",
+      "sku": "AQ-F-103",
+      "qty": 2.0,
+      "notes": "reproducible demo run"
+    }
+  },
+  {
+    "RowKeyId": "640f55169bfd4626b81dda5290594596",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": "8c3c222d",
+    "CapturedAtUtc": "2026-12-13T08:19:07.536284Z",
+    "Values": {
+      "orderId": "AQO-9199",
+      "customer": "Scenario Seven",
+      "sku": "AQ-F-103",
+      "qty": 2.0,
+      "notes": "reproducible demo run"
+    }
+  },
+  {
+    "RowKeyId": "189f98fd7d1e49a4ac0fb0550414ec2d",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": "7e36f547",
+    "CapturedAtUtc": "2026-12-13T08:19:44.9267173Z",
+    "Values": {
+      "orderId": "AQO-9199",
+      "customer": "Scenario Seven",
+      "sku": "AQ-F-103",
+      "qty": 2.0,
+      "notes": "reproducible demo run"
+    }
+  },
+  {
+    "RowKeyId": "7662ceaf5a7a43ab8b97ac66c5432c24",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": "6ad52e78",
+    "CapturedAtUtc": "2026-12-13T08:19:50.2078657Z",
+    "Values": {
+      "orderId": "AQO-9199",
+      "customer": "Scenario Seven",
+      "sku": "AQ-F-103",
+      "qty": 2.0,
+      "notes": "reproducible demo run"
+    }
+  }
+]

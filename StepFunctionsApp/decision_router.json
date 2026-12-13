@@ -1,0 +1,31 @@
+{
+  "entity": {
+    "name": "support_ticket",
+    "rowKeyAttribute": "ticketId",
+    "attributes": []
+  },
+  "decision": {
+    "instructions": "",
+    "contextTemplate": "",
+    "fields": [],
+    "llm": {
+      "baseUrl": "",
+      "model": "",
+      "provider": ""
+    }
+  },
+  "routes": [
+    {
+      "name": "high_tier",
+      "flowId": "parity-echo",
+      "when": [
+        {
+          "field": "tier",
+          "op": "equals",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "defaultFlowId": ""
+}

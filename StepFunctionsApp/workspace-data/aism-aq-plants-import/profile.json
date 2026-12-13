@@ -1,0 +1,277 @@
+{
+  "DataExchangeProfileId": 0,
+  "DataExchangeProfileName": "Aquarium Plant Supplier Import",
+  "ProfileId": "aism-aq-plants-import",
+  "IsActive": true,
+  "DataExchangeId": 0,
+  "DataSourceId": 0,
+  "DataSource": {
+    "DataSourceId": 0,
+    "DataSourceName": "plant-suppliers.csv",
+    "MediumType": 3,
+    "MediumConfigurationJson": "{\"filePath\": \"C:\\\\source\\\\AI-Systems-Management-Interface\\\\demo-data\\\\aquarium/plant-suppliers.csv\"}",
+    "ImportSchemaId": 0
+  },
+  "PipelineId": 0,
+  "Pipeline": {
+    "PipelineId": 0,
+    "PipelineName": "PlantSupplierToCatalog",
+    "Description": "Maps the supplier plant CSV onto the shop catalog schema.",
+    "PipelineStages": [
+      {
+        "PipelineStageId": 0,
+        "PipelineId": 0,
+        "StageType": 0,
+        "ExecutionOrder": 1,
+        "PipelineStageActions": [
+          {
+            "PipelineStageActionId": 0,
+            "PipelineStageId": 0,
+            "ActionId": 0,
+            "Action": {
+              "ActionId": 0,
+              "ActionName": "MapPlantToCatalog",
+              "Type": 1,
+              "ActionRules": [],
+              "SchemaMap": {
+                "ActionSchemaMapId": 0,
+                "SourceSchemaId": 0,
+                "TargetSchemaId": 0,
+                "AttributeMappings": [
+                  {
+                    "SchemaMapId": 0,
+                    "ActionSchemaMapId": 0,
+                    "TargetAttributeId": 0,
+                    "TargetAttribute": {
+                      "EntityAttributeId": 0,
+                      "PrimaryKey": false,
+                      "AttributeName": "Sku",
+                      "DataType": 0,
+                      "Visible": true,
+                      "ReadOnly": false,
+                      "AttributeDomainId": 0,
+                      "AttributeValueData": [],
+                      "Rules": []
+                    },
+                    "SourceAttributes": [
+                      {
+                        "EntityAttributeId": 0,
+                        "PrimaryKey": false,
+                        "AttributeName": "SKU-ID",
+                        "DataType": 0,
+                        "Visible": true,
+                        "ReadOnly": false,
+                        "AttributeDomainId": 0,
+                        "AttributeValueData": [],
+                        "Rules": []
+                      }
+                    ],
+                    "TransformType": 0,
+                    "MergeStrategy": 1,
+                    "Parameters": {}
+                  },
+                  {
+                    "SchemaMapId": 0,
+                    "ActionSchemaMapId": 0,
+                    "TargetAttributeId": 0,
+                    "TargetAttribute": {
+                      "EntityAttributeId": 0,
+                      "PrimaryKey": false,
+                      "AttributeName": "ProductCode",
+                      "DataType": 0,
+                      "Visible": true,
+                      "ReadOnly": false,
+                      "AttributeDomainId": 0,
+                      "AttributeValueData": [],
+                      "Rules": []
+                    },
+                    "SourceAttributes": [
+                      {
+                        "EntityAttributeId": 0,
+                        "PrimaryKey": false,
+                        "AttributeName": "PRODUCT-CODE",
+                        "DataType": 0,
+                        "Visible": true,
+                        "ReadOnly": false,
+                        "AttributeDomainId": 0,
+                        "AttributeValueData": [],
+                        "Rules": []
+                      }
+                    ],
+                    "TransformType": 0,
+                    "MergeStrategy": 1,
+                    "Parameters": {}
+                  },
+                  {
+                    "SchemaMapId": 0,
+                    "ActionSchemaMapId": 0,
+                    "TargetAttributeId": 0,
+                    "TargetAttribute": {
+                      "EntityAttributeId": 0,
+                      "PrimaryKey": false,
+                      "AttributeName": "Species",
+                      "DataType": 0,
+                      "Visible": true,
+                      "ReadOnly": false,
+                      "AttributeDomainId": 0,
+                      "AttributeValueData": [],
+                      "Rules": []
+                    },
+                    "SourceAttributes": [
+                      {
+                        "EntityAttributeId": 0,
+                        "PrimaryKey": false,
+                        "AttributeName": "SPECIES",
+                        "DataType": 0,
+                        "Visible": true,
+                        "ReadOnly": false,
+                        "AttributeDomainId": 0,
+                        "AttributeValueData": [],
+                        "Rules": []
+                      }
+                    ],
+                    "TransformType": 0,
+                    "MergeStrategy": 1,
+                    "Parameters": {}
+                  },
+                  {
+                    "SchemaMapId": 0,
+                    "ActionSchemaMapId": 0,
+                    "TargetAttributeId": 0,
+                    "TargetAttribute": {
+                      "EntityAttributeId": 0,
+                      "PrimaryKey": false,
+                      "AttributeName": "Category",
+                      "DataType": 0,
+                      "Visible": true,
+                      "ReadOnly": false,
+                      "AttributeDomainId": 0,
+                      "AttributeValueData": [],
+                      "Rules": []
+                    },
+                    "SourceAttributes": [
+                      {
+                        "EntityAttributeId": 0,
+                        "PrimaryKey": false,
+                        "AttributeName": "CATEGORY",
+                        "DataType": 0,
+                        "Visible": true,
+                        "ReadOnly": false,
+                        "AttributeDomainId": 0,
+                        "AttributeValueData": [],
+                        "Rules": []
+                      }
+                    ],
+                    "TransformType": 0,
+                    "MergeStrategy": 1,
+                    "Parameters": {}
+                  },
+                  {
+                    "SchemaMapId": 0,
+                    "ActionSchemaMapId": 0,
+                    "TargetAttributeId": 0,
+                    "TargetAttribute": {
+                      "EntityAttributeId": 0,
+                      "PrimaryKey": false,
+                      "AttributeName": "Qty",
+                      "DataType": 0,
+                      "Visible": true,
+                      "ReadOnly": false,
+                      "AttributeDomainId": 0,
+                      "AttributeValueData": [],
+                      "Rules": []
+                    },
+                    "SourceAttributes": [
+                      {
+                        "EntityAttributeId": 0,
+                        "PrimaryKey": false,
+                        "AttributeName": "QTY",
+                        "DataType": 0,
+                        "Visible": true,
+                        "ReadOnly": false,
+                        "AttributeDomainId": 0,
+                        "AttributeValueData": [],
+                        "Rules": []
+                      }
+                    ],
+                    "TransformType": 0,
+                    "MergeStrategy": 1,
+                    "Parameters": {}
+                  },
+                  {
+                    "SchemaMapId": 0,
+                    "ActionSchemaMapId": 0,
+                    "TargetAttributeId": 0,
+                    "TargetAttribute": {
+                      "EntityAttributeId": 0,
+                      "PrimaryKey": false,
+                      "AttributeName": "UnitPrice",
+                      "DataType": 0,
+                      "Visible": true,
+                      "ReadOnly": false,
+                      "AttributeDomainId": 0,
+                      "AttributeValueData": [],
+                      "Rules": []
+                    },
+                    "SourceAttributes": [
+                      {
+                        "EntityAttributeId": 0,
+                        "PrimaryKey": false,
+                        "AttributeName": "UNIT-PRICE",
+                        "DataType": 0,
+                        "Visible": true,
+                        "ReadOnly": false,
+                        "AttributeDomainId": 0,
+                        "AttributeValueData": [],
+                        "Rules": []
+                      }
+                    ],
+                    "TransformType": 0,
+                    "MergeStrategy": 1,
+                    "Parameters": {}
+                  },
+                  {
+                    "SchemaMapId": 0,
+                    "ActionSchemaMapId": 0,
+                    "TargetAttributeId": 0,
+                    "TargetAttribute": {
+                      "EntityAttributeId": 0,
+                      "PrimaryKey": false,
+                      "AttributeName": "Supplier",
+                      "DataType": 0,
+                      "Visible": true,
+                      "ReadOnly": false,
+                      "AttributeDomainId": 0,
+                      "AttributeValueData": [],
+                      "Rules": []
+                    },
+                    "SourceAttributes": [
+                      {
+                        "EntityAttributeId": 0,
+                        "PrimaryKey": false,
+                        "AttributeName": "SUPPLIER",
+                        "DataType": 0,
+                        "Visible": true,
+                        "ReadOnly": false,
+                        "AttributeDomainId": 0,
+                        "AttributeValueData": [],
+                        "Rules": []
+                      }
+                    ],
+                    "TransformType": 5,
+                    "MergeStrategy": 1,
+                    "Parameters": {}
+                  }
+                ]
+              },
+              "PipelineStageActions": [],
+              "SubPipelines": [],
+              "Parameters": {}
+            },
+            "ExecutionOrder": 1
+          }
+        ]
+      }
+    ]
+  }
+}
