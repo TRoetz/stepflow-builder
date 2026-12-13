@@ -42,3 +42,6 @@ ssh_hosts.json
 nupkgs/
 TestResults/
 *.trx
+
+# DataExchange execution artifacts (runtime output, not source)
+StepFunctionsApp/DataExchange/output/
