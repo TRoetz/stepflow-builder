@@ -1,4 +1,4 @@
-import { Play, Square, Save, Undo2, Redo2, LayoutGrid, Settings, Download, Upload, PanelLeft, PanelRight, MessageCircle, Telescope, RotateCcw, FolderOpen, ArrowLeftRight, ClipboardList, FolderTree, Globe, Keyboard, Sun, Moon, ClipboardCheck, Activity, Scale, Database, Package } from 'lucide-react';
+import { Play, Square, Save, Undo2, Redo2, LayoutGrid, Settings, Download, Upload, PanelLeft, PanelRight, MessageCircle, Telescope, RotateCcw, FolderOpen, ArrowLeftRight, ClipboardList, FolderTree, Globe, Keyboard, Sun, Moon, ClipboardCheck, Activity, Scale, Database, Package, GitBranch } from 'lucide-react';
 import { useExecutionStore } from '@stores/useExecutionStore';
 import { useUndoRedoStore } from '@stores/useUndoRedoStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -32,6 +32,7 @@ interface AppHeaderProps {
   onToggleEavData?: () => void;
   onOpenSolution?: () => void;
   onToggleFormBuilder?: () => void;
+  onToggleDecisionRouter?: () => void;
   onToggleAiConfig: () => void;
   onToggleHelp?: () => void;
   onAutoLayout?: () => void;
@@ -43,7 +44,7 @@ interface AppHeaderProps {
   onFlowNameChange?: (name: string) => void;
 }
 
-export function AppHeader({ isRunning, onRun, onSave, onSaveProject, onLoadProject, onTogglePalette, onToggleProperties, onToggleAiAssistant, onToggleAnalyzerPanel, onToggleDataExchange, onToggleWorkspace, onToggleDynamicApi, onToggleHumanTasks, onToggleExecutions, onToggleRules, onToggleEavData, onOpenSolution, onToggleFormBuilder, onToggleAiConfig, onToggleHelp, onAutoLayout, onResetFlow, onImport, onExport, onLoad, flowName, onFlowNameChange }: AppHeaderProps) {
+export function AppHeader({ isRunning, onRun, onSave, onSaveProject, onLoadProject, onTogglePalette, onToggleProperties, onToggleAiAssistant, onToggleAnalyzerPanel, onToggleDataExchange, onToggleWorkspace, onToggleDynamicApi, onToggleHumanTasks, onToggleExecutions, onToggleRules, onToggleEavData, onOpenSolution, onToggleFormBuilder, onToggleDecisionRouter, onToggleAiConfig, onToggleHelp, onAutoLayout, onResetFlow, onImport, onExport, onLoad, flowName, onFlowNameChange }: AppHeaderProps) {
   const canUndo = useUndoRedoStore((s) => s.canUndo);
   const canRedo = useUndoRedoStore((s) => s.canRedo);
 
@@ -210,6 +211,9 @@ export function AppHeader({ isRunning, onRun, onSave, onSaveProject, onLoadProje
         )}
         <button className="btn-icon" title="Open Form Builder" onClick={onToggleFormBuilder}>
           <ClipboardList className="w-4 h-4" />
+        </button>
+        <button className="btn-icon" title="Open Decision Router" onClick={onToggleDecisionRouter}>
+          <GitBranch className="w-4 h-4" />
         </button>
         <div className="h-5 w-px bg-gray-700" />
         <button className="btn-icon" title="Toggle Palette" onClick={onTogglePalette}>

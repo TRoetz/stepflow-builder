@@ -28,6 +28,7 @@ import { listMergedFlows, type CatalogEntry } from '@services/flowCatalog';
 const CanvasAssistant = lazy(() => import('@components/Canvas/CanvasAssistant').then((m) => ({ default: m.CanvasAssistant })));
 const AnalyzerPanel = lazy(() => import('@components/Analyzer/AnalyzerPanel').then((m) => ({ default: m.AnalyzerPanel })));
 const FormBuilderWindow = lazy(() => import('@components/Forms/FormBuilderWindow').then((m) => ({ default: m.FormBuilderWindow })));
+const DecisionRouterWindow = lazy(() => import('@components/DecisionRouter/DecisionRouterWindow').then((m) => ({ default: m.DecisionRouterWindow })));
 const DataExchangePanel = lazy(() => import('@components/DataExchange/DataExchangePanel').then((m) => ({ default: m.DataExchangePanel })));
 const WorkspacePanel = lazy(() => import('@components/Workspace/WorkspacePanel').then((m) => ({ default: m.WorkspacePanel })));
 const DynamicApiPanel = lazy(() => import('@components/DynamicApi/DynamicApiPanel').then((m) => ({ default: m.DynamicApiPanel })));
@@ -57,6 +58,7 @@ export default function App() {
   const [showEavData, setShowEavData] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [formBuilderOpen, setFormBuilderOpen] = useState(false);
+  const [decisionRouterOpen, setDecisionRouterOpen] = useState(false);
   const [showLogPanel, setShowLogPanel] = useState(false);
   const [expandedLogNodeId, setExpandedLogNodeId] = useState<string | null>(null);
   const [showSaveProjectDialog, setShowSaveProjectDialog] = useState(false);
@@ -496,6 +498,7 @@ export default function App() {
         onToggleEavData={() => setShowEavData((p) => !p)}
         onOpenSolution={() => setShowSolution(true)}
         onToggleFormBuilder={() => setFormBuilderOpen((p) => !p)}
+        onToggleDecisionRouter={() => setDecisionRouterOpen((p) => !p)}
         onToggleAiConfig={toggleAiConfig}
         onToggleHelp={() => setShowHelp(true)}
         onAutoLayout={handleAutoLayout}
@@ -511,6 +514,11 @@ export default function App() {
         {formBuilderOpen && (
           <Suspense fallback={null}>
             <FormBuilderWindow onClose={() => setFormBuilderOpen(false)} />
+          </Suspense>
+        )}
+        {decisionRouterOpen && (
+          <Suspense fallback={null}>
+            <DecisionRouterWindow onClose={() => setDecisionRouterOpen(false)} />
           </Suspense>
         )}
         {/* Left: Node Palette */}

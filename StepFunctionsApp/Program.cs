@@ -188,6 +188,14 @@ public class Startup
         eavRowStore.Initialize(_config["Eav:DataDirectory"] ?? "eav-data");
         services.AddSingleton(eavRowStore);
 
+        // Decision Router — EAV-backed record triage: per-record LLM decision + first-match-wins
+        // routes executing ASL flows (see DecisionRouter/). Config file is CWD-relative by default.
+        services.AddSingleton<DecisionRouter.DecisionRouterConfigStore>(provider =>
+            new DecisionRouter.DecisionRouterConfigStore(
+                _config["DecisionRouter:ConfigPath"] ?? "decision_router.json",
+                provider.GetService<ILogger<DecisionRouter.DecisionRouterConfigStore>>()));
+        services.AddSingleton<DecisionRouter.DecisionRouterService>();
+
         // MCP (Model Context Protocol) endpoint for AI harnesses — see Mcp/FlowTools.cs.
         services.AddMcpServer()
             .WithHttpTransport()
