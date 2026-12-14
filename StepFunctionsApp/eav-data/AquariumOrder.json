@@ -82,5 +82,19 @@
       "qty": 2.0,
       "notes": "trio demo"
     }
+  },
+  {
+    "RowKeyId": "5af3fb4d49514c8b87cab0ff33a25a94",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": "385205d6",
+    "CapturedAtUtc": "2026-12-14T05:54:51.220992Z",
+    "Values": {
+      "orderId": "AQO-9300",
+      "customer": "Fresh Repro",
+      "sku": "AQ-F-102",
+      "qty": 4.0,
+      "notes": "repro run 2"
+    }
   }
 ]
