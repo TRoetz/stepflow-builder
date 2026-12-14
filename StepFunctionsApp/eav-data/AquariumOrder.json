@@ -68,5 +68,19 @@
       "qty": 2.0,
       "notes": "reproducible demo run"
     }
+  },
+  {
+    "RowKeyId": "0c6f5f0fcffb43369e8047dc3678db10",
+    "EntityId": null,
+    "EntityType": null,
+    "SourceTaskId": "1b2d74ad",
+    "CapturedAtUtc": "2026-12-13T11:30:43.3170812Z",
+    "Values": {
+      "orderId": "AQO-9201",
+      "customer": "Demo Tour",
+      "sku": "AQ-F-103",
+      "qty": 2.0,
+      "notes": "trio demo"
+    }
   }
 ]
