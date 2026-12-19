@@ -503,10 +503,17 @@ namespace StepFunctionsApp.StepFunctions
             var tasks = items.Select(async (item, index) =>
             {
                 var iterExec = await ExecuteAsync(iterator, item.DeepClone(), $"{execution.ExecutionId}-m{index}", execution.StateMachineId, ct);
-                return iterExec.Output ?? JValue.CreateNull();
+                return iterExec;
             });
 
-            var result = ApplyResultSelector(state, new JArray(await Task.WhenAll(tasks)), queryLanguage);
+            var results = await Task.WhenAll(tasks);
+            for (int i = 0; i < results.Length; i++)
+            {
+                if (results[i].Status == ExecutionStatus.Failed)
+                    throw new StepEngineException(results[i].ErrorCode ?? "States.ItemFailed", $"Map item {i} failed: {results[i].ErrorMessage}");
+            }
+
+            var result = ApplyResultSelector(state, new JArray(results.Select(r => r.Output ?? JValue.CreateNull())), queryLanguage);
             var output = ApplyResultPath(state, input, result, queryLanguage);
             return ApplyOutputPath(state, output, queryLanguage);
         }
