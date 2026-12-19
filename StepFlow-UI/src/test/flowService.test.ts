@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { FlowService } from '@services/flowService';
-import { useNodeStore } from '@stores/useNodeStore';
+import { useNodeStore, isUuid } from '@stores/useNodeStore';
 import { useEdgeStore } from '@stores/useEdgeStore';
 
 describe('FlowService', () => {
@@ -426,6 +426,53 @@ describe('FlowService', () => {
         { x: 100, y: 100 },
         { x: 100, y: 250 },
       ]);
+    });
+  });
+
+  describe('step naming contract', () => {
+    it('gives added nodes readable slug ids instead of UUIDs', () => {
+      const node = useNodeStore.getState().addNode('stepflow:utility:pass', { x: 0, y: 0 });
+      expect(node).not.toBeNull();
+      expect(node!.id).toMatch(/^[A-Za-z0-9-]+$/);
+      expect(isUuid(node!.id)).toBe(false);
+    });
+
+    it('re-keys legacy UUID state keys from the saved canvas label on import', () => {
+      const u1 = '3556ccb6-66d6-4776-85fb-380cba79f50e';
+      const u2 = 'c3ae4cc7-1ef5-4025-9e7e-00c1a766c7a4';
+      FlowService.importFlow({
+        startAt: u1,
+        states: {
+          [u1]: { type: 'Pass', next: u2 },
+          [u2]: { type: 'Succeed' },
+        },
+        canvas: {
+          nodes: {
+            [u1]: { label: 'Validate Order', position: { x: 0, y: 0 } },
+            [u2]: { label: 'Done', position: { x: 0, y: 200 } },
+          },
+        },
+      });
+
+      const nodes = useNodeStore.getState().nodes;
+      expect(nodes.map((n) => n.id)).toEqual(['Validate-Order', 'Done']);
+      const edges = useEdgeStore.getState().edges;
+      expect(edges).toHaveLength(1);
+      expect(edges[0].source).toBe('Validate-Order');
+      expect(edges[0].target).toBe('Done');
+
+      // Re-export keeps the readable keys.
+      const exported = FlowService.exportFlow();
+      expect(Object.keys(exported.states)).toEqual(['Validate-Order', 'Done']);
+    });
+
+    it('preserves meaningful state keys verbatim through import/export', () => {
+      FlowService.importFlow({
+        startAt: 'CaptureOrder',
+        states: { CaptureOrder: { type: 'Pass', next: 'Done' }, Done: { type: 'Succeed' } },
+      });
+      const exported = FlowService.exportFlow();
+      expect(Object.keys(exported.states)).toEqual(['CaptureOrder', 'Done']);
     });
   });
 });

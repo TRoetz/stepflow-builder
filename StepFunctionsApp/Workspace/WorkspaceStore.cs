@@ -257,13 +257,20 @@ public class WorkspaceStore
         return File.Exists(file) ? File.ReadAllText(file) : null;
     }
 
+    /// <summary>Loads a flow's companion layout document (layout.json) as raw JSON; null when missing.</summary>
+    public string? LoadFlowLayout(string subProjectPath, string flowId)
+    {
+        var file = Path.Combine(Path.GetDirectoryName(FlowFile(subProjectPath, flowId))!, "layout.json");
+        return File.Exists(file) ? File.ReadAllText(file) : null;
+    }
+
     /// <summary>
     /// Saves a flow under a sub-project. Semantics: an explicit id that already exists updates in
     /// place (createdAt preserved); otherwise a same-name flow under this sub-project is updated and
     /// its id reused (mirrors localStorage save-by-name); otherwise a new flow is created with
     /// id = requestedId ?? slug(name), uniquified with -2, -3 suffixes. Returns (id, created).
     /// </summary>
-    public (string Id, bool Created) SaveFlow(string subProjectPath, string? requestedId, string name, string? description, string definitionJson)
+    public (string Id, bool Created) SaveFlow(string subProjectPath, string? requestedId, string name, string? description, string definitionJson, string? layoutJson = null)
     {
         var flowsDir = FullPath(Join(subProjectPath, "flows"));
         if (!Directory.Exists(flowsDir)) throw new DirectoryNotFoundException($"Sub-project '{subProjectPath}' has no flows directory");
@@ -304,6 +311,9 @@ public class WorkspaceStore
         var dir = Path.Combine(flowsDir, targetId!);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "flow.json"), definitionJson);
+        // Layout companion file: written only when the caller supplies one, so saves without canvas
+        // data (e.g. MCP save_flow) never destroy an existing designer layout.
+        if (layoutJson != null) File.WriteAllText(Path.Combine(dir, "layout.json"), layoutJson);
         var meta = new WorkspaceFlowMeta { Name = name, Description = description, CreatedAt = createdAt, UpdatedAt = DateTime.UtcNow };
         File.WriteAllText(Path.Combine(dir, "meta.json"), JsonConvert.SerializeObject(meta, FileSettings));
         return (targetId!, created);

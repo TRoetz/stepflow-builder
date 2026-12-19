@@ -54,9 +54,11 @@ export interface WorkspaceFlowMeta {
   updatedAt?: string | null;
 }
 
-/** A stored flow document: camelCase ASL { startAt, states } exactly as the UI exports it. */
+/** A stored flow document: pure camelCase ASL { startAt, states } plus its companion layout metadata. */
 export interface WorkspaceFlow extends WorkspaceFlowMeta {
   definition: Record<string, unknown>;
+  /** Companion layout metadata (canvas labels + positions) — stored as layout.json beside flow.json. */
+  layout?: Record<string, unknown> | null;
 }
 
 async function fail(res: Response): Promise<never> {

@@ -140,6 +140,9 @@ A flow is a JSON document:
 - Keys are case-insensitive (Json.NET binding) — the guide standardizes on **PascalCase** (`"Type"`, `"Resource"`, `"Next"`); MCP emits camelCase. Both run identically.
 - `queryLanguage` is `"JSONPath"` (default) or `"JSONata"` (§3.2).
 
+- **Step naming contract (enforced):** state keys must be meaningful business names (e.g. `ValidateOrder`, `Book-Stock`); placeholders (UUIDs, `State1`, `New Step`, `Untitled`, bare numbers) are rejected at save on REST, the workspace endpoint and MCP `save_flow`. Add a `comment` to every state describing its business purpose.
+- **Companion files:** the workspace stores pure ASL `flow.json` + designer layout `layout.json` + `meta.json`; project export writes `stepflow.json` + `layout.json` + `project.json`. Saves without layout (MCP `save_flow`) never destroy an existing `layout.json`.
+
 ### 3.1 State types and their fields
 
 Ten types (`StateType` enum, `StepFlow.Asl/StatesLanguageModels.cs`). Common optional fields on every state: `comment`, `inputPath`, `outputPath`, `resultPath`, `parameters`, `resultSelector`, `retry[]`, `catch[]`.

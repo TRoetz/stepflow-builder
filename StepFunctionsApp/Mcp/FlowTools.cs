@@ -73,6 +73,9 @@ Definition format (Amazon States Language, camelCase JSON):
   startAt: name of the first state.
   states: object mapping state name -> state definition. Every non-terminal state must set "next" to the next state name; terminal states omit it (or set "end": true).
 
+Step naming contract (enforced on save):
+  Every state name must be a meaningful, human-readable business name describing the action the step performs (e.g. ValidateOrder, ApproveInvoice, BookStock). Placeholder names (raw UUIDs, State1, New Step, Untitled, bare numbers) are rejected. Also give each state a "Comment" stating its business purpose so the flow reads as documentation.
+
 State types supported by this .NET engine:
   - Task:     { "type": "Task", "resource": "<uri>", "parameters": {...}, "resultPath"? } — executes a resource.
   - Pass:     { "type": "Pass", "result"? } — passes input through (optionally replaced by result).
@@ -104,7 +107,7 @@ Example statesJson:
 """)]
         public string SaveFlow(
             [Description("Unique flow name. Use a descriptive kebab-case name that says what the flow does (e.g. fetch-and-price-orders) — it identifies the flow in the catalog, list_flows and flow:// links; avoid generic names like flow1. Saving again with the same name replaces that flow's definition.")] string name,
-            [Description("Amazon States Language states object as a JSON string: { \"<stateName>\": { \"type\": \"Task\", ... }, ... }")] string statesJson,
+            [Description("Amazon States Language states object as a JSON string: { \"<stateName>\": { \"type\": \"Task\", ... }, ... }. State names must be meaningful business names (PascalCase verb-object, e.g. ValidateOrder) — placeholders like State1 or UUIDs are rejected; add a \"Comment\" to each state describing its business purpose.")] string statesJson,
             [Description("Name of the first state. Defaults to the first key in states when omitted.")] string? startAt = null,
             [Description("Recommended: one or two sentences describing what the flow does end to end. When omitted, the engine derives a summary from the states (counts, resources called, approvals), but an authored description reads better in the catalog.")] string? description = null,
             [Description("Optional workspace sub-project path (org/project/sub). Defaults to the configured default node.")] string? subProjectPath = null)
@@ -120,6 +123,9 @@ Example statesJson:
             }
 
             if (statesObj.Count == 0) return Error("states must contain at least one state.");
+
+            var namingError = FlowNamingValidator.ValidateStateNames(statesObj.Properties().Select(p => p.Name));
+            if (namingError != null) return Error(namingError);
 
             var effectiveStart = string.IsNullOrWhiteSpace(startAt) ? statesObj.Properties().First().Name : startAt;
             if (!statesObj.Properties().Any(p => p.Name == effectiveStart))

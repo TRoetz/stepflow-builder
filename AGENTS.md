@@ -196,6 +196,7 @@ A flow is one JSON document — the same file the canvas exports, MCP saves, RES
 - `QueryLanguage`: `"JSONPath"` (default) or `"JSONata"`.
 - **Keys are case-insensitive** (Json.NET binding). The docs standardize on PascalCase (`"Type"`, `"Resource"`, `"Next"`); MCP emits camelCase (`type`, `resource`, `next`). Both run identically. **State names (dictionary keys) keep their original casing** — references must match exactly.
 - Every non-terminal state needs `"Next": "<stateName>"` or `"End": true`. Dangling `next`/choice targets surface as errors **at run time**, not save time.
+- **Step naming contract (enforced at save/register):** every state name must be a meaningful, human-readable business name describing the action the step performs — PascalCase or kebab verb-object (`ValidateOrder`, `Approve-Invoice`, `BookStock`). Placeholder names (raw UUIDs, `State1`, `New Step`, `Untitled`, bare numbers) are **rejected** by `FlowNamingValidator` (`StepFlow.Asl/FlowNamingValidator.cs`) at `POST /api/flows`, the workspace save endpoint and MCP `save_flow`. Author a `Comment` on every state stating its business purpose so the flow reads as documentation. The UI derives state keys from node labels the same way (node id == state key).
 
 ### 5.2 The ten state types
 
@@ -317,6 +318,22 @@ Plus per-scheme codes (`Ssh.*`, `Fetch.*`, `Messaging.*` — §6) and `{ "error"
 - `stop_execution` / `POST …/stop` cancels in-flight runs; they finish as **Aborted** ("Stopped by user") and are persisted so recovery won't resurrect them.
 - Deleting a flow unregisters it in memory; in-flight executions keep their captured definition and continue; durable recovery re-registers while execution records exist. Use `delete_execution` to remove checkpoints.
 - Execution statuses (`ExecutionStatus` enum): `Running` / `Succeeded` / `Failed` / `Aborted` (user-stopped, "Stopped by user") / `Suspended` / `TimedOut`.
+
+
+### 5.9 Companion files: ASL definition + layout metadata
+
+A flow is never a single blob. The workspace stores, and the project export writes, **two companion documents** so the executable definition stays pure and the canvas metadata can evolve independently:
+
+| File | Contents | Consumers |
+|:-----|:---------|:----------|
+| `flow.json` (workspace) / `stepflow.json` (project export) | Pure ASL: `{ startAt, states }` — no canvas keys | engine, MCP, REST |
+| `layout.json` | Canvas metadata: `{ nodes: { "<stateName>": { label, position } } }` | designer UI only |
+| `meta.json` (workspace) / `project.json` (export) | Flow name, description, timestamps / file pointers + active environment | catalog, UI |
+
+- The designer sends layout as `canvas` (or `layout`) in the save payload; the backend persists it to `layout.json` and strips it from `flow.json`. `GET` returns `definition` and `layout` as separate fields.
+- Legacy flows embedded layout inside `flow.json` as a `canvas` property; the API surfaces those as `layout` and removes them from the returned definition. A subsequent save migrates the files.
+- Saves that carry no layout (e.g. MCP `save_flow`) leave an existing `layout.json` untouched, so agent updates never destroy designer positions.
+- Project export (`save-project` / `load-project`) round-trips both: `load-project` returns `layout` **and** the parsed `stepflow.json` definition.
 
 ---
 

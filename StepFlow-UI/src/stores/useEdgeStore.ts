@@ -12,6 +12,8 @@ interface EdgeState {
   addEdge: (edge: StepEdge) => void;
   removeEdge: (edgeId: string) => void;
   removeEdgesByNodeId: (nodeId: string) => void;
+  /** Re-points every edge endpoint from oldId to newId (node re-keying). */
+  renameEndpoints: (oldId: string, newId: string) => void;
   clearEdges: () => void;
   setSelectedEdge: (edgeId: string | null) => void;
 }
@@ -55,6 +57,17 @@ export const useEdgeStore = create<EdgeState>((set, get) => ({
       edges: get().edges.filter(
         (e) => e.source !== nodeId && e.target !== nodeId
       ),
+    });
+  },
+
+  // ── Rename Edge Endpoints ──
+  renameEndpoints: (oldId: string, newId: string) => {
+    set({
+      edges: get().edges.map((e) => ({
+        ...e,
+        ...(e.source === oldId ? { source: newId } : {}),
+        ...(e.target === oldId ? { target: newId } : {}),
+      })),
     });
   },
 

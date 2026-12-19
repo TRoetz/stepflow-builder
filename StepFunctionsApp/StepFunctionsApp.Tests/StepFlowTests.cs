@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using StepFunctionsApp.StepFunctions;
 using StepFunctionsApp.DataExchange;
+using Microsoft.Extensions.Options;
 namespace StepFunctionsApp.Tests
 {
     public class StepFlowTests
@@ -68,6 +69,11 @@ namespace StepFunctionsApp.Tests
                 new SshCommandService(new SshHostStore(), _aiDecision), // blank inventory; AI mocked via factory
                 new FetchRemoteFilesService(new SshHostStore()), // blank inventory — fetch:// validation only
                 eavRows,
+                new QueueMessageService(
+                    Array.Empty<IMessageQueueProvider>(),
+                    Options.Create(new MessagingOptions()),
+                    new QueueDeduplicationStore(NullLogger<QueueDeduplicationStore>.Instance),
+                    NullLogger<QueueMessageService>.Instance),
                 new ConfigurationBuilder().Build(), // no Callback section → default localhost:5001
                 invokerLogger
             );

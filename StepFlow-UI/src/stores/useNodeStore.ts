@@ -1,10 +1,32 @@
 import { create } from 'zustand';
 import { Node, NodeChange, applyNodeChanges } from '@xyflow/react';
-import { v4 as uuidv4 } from 'uuid';
 import { schemaById } from '@schemas/index';
 import { useEdgeStore } from '@stores/useEdgeStore';
 import { NodeData } from '@schema-types/schema';
 import { useUndoRedoStore } from '@stores/useUndoRedoStore';
+
+// ── Step naming ──
+// The node id doubles as the ASL state key, so it must be a meaningful, readable
+// business name (the naming contract FlowNamingValidator enforces on every save).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True for raw UUID strings (legacy node/state keys). */
+export const isUuid = (value: string): boolean => UUID_RE.test(value);
+
+/** Slug a human label into a readable state key ("SQL Query" → "SQL-Query"). */
+export function slugifyStateName(label: string): string {
+  return String(label ?? '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+/** Uniquified state key: appends -2, -3 … until unused within the supplied set. */
+export function uniqueStateKey(base: string, taken: Set<string>): string {
+  const candidate = slugifyStateName(base) || 'Step';
+  if (!taken.has(candidate)) return candidate;
+  for (let i = 2; ; i++) {
+    const suffixed = `${candidate}-${i}`;
+    if (!taken.has(suffixed)) return suffixed;
+  }
+}
 
 // ── Extended Node with schema data ──
 export type StepNode = Node<NodeData>;
@@ -23,6 +45,8 @@ interface NodeState {
   setSelectedNode: (nodeId: string | null) => void;
   getSelectedNode: () => StepNode | undefined;
   duplicateNode: (nodeId: string) => void;
+  /** Re-keys a node and every edge endpoint — keeps node id == ASL state key == readable name. */
+  renameNodeId: (oldId: string, newId: string) => void;
   clearNodes: () => void;
 }
 
@@ -70,7 +94,7 @@ export const useNodeStore = create<NodeState>((set, get) => ({
     }
 
     const newNode: StepNode = {
-      id: uuidv4(),
+      id: uniqueStateKey(schema.name, new Set(get().nodes.map((n) => n.id))),
       type: schemaId,
       position: position ?? { x: 250, y: 150 },
       data: {
@@ -138,7 +162,7 @@ export const useNodeStore = create<NodeState>((set, get) => ({
 
     const newNode: StepNode = {
       ...source,
-      id: uuidv4(),
+      id: uniqueStateKey(`${source.data.label} (copy)`, new Set(get().nodes.map((n) => n.id))),
       position: {
         x: source.position.x + 20,
         y: source.position.y + 20,
@@ -154,6 +178,19 @@ export const useNodeStore = create<NodeState>((set, get) => ({
     });
   },
 
+
+  // ── Rename Node Id ──
+  renameNodeId: (oldId: string, newId: string) => {
+    if (oldId === newId) return;
+    if (get().nodes.some((n) => n.id === newId)) return;
+    // Snapshot so undo() restores the previous key and its edge endpoints.
+    useUndoRedoStore.getState().pushSnapshot();
+    set({
+      nodes: get().nodes.map((n) => (n.id === oldId ? { ...n, id: newId } : n)),
+      selectedNodeId: get().selectedNodeId === oldId ? newId : get().selectedNodeId,
+    });
+    useEdgeStore.getState().renameEndpoints(oldId, newId);
+  },
   // ── Clear Nodes ──
   clearNodes: () => {
     // Snapshot first: imports/project loads call this before replacing the

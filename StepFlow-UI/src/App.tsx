@@ -181,7 +181,7 @@ export default function App() {
 
   // ── Handle Open Workspace Flow (loads a stored flow into the canvas) ──
   const handleOpenWorkspaceFlow = useCallback((flow: WorkspaceFlow) => {
-    const restored = FlowService.importFlow(flow.definition);
+    const restored = FlowService.importFlow(flow.layout ? { ...flow.definition, canvas: flow.layout } : flow.definition);
     if (!restored) setTimeout(() => autoLayout(), 50);
     setFlowName(flow.name);
     showToast({ type: 'success', message: `Loaded "${flow.name}" from workspace` });

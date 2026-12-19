@@ -250,12 +250,21 @@ namespace StepFunctionsApp.Controllers
                     ?? payload["definition"]?["startAt"]?.ToString()
                     ?? statesObj.Properties().FirstOrDefault()?.Name ?? "";
 
-                // Persist the normalized camelCase document exactly as the UI exports it (canvas layout included when present).
+                // Naming contract: every state key must be a meaningful business name.
+                var namingError = FlowNamingValidator.ValidateStateNames(statesObj.Properties().Select(p => p.Name));
+                if (namingError != null) return BadRequest(new { error = namingError });
+
+                // Layout companion: canvas metadata is persisted as layout.json beside flow.json,
+                // never embedded in the ASL document. Accepts 'layout' or legacy 'canvas' payload keys.
+                var layoutToken = payload["layout"] as JToken ?? payload["canvas"] as JToken;
+                var layoutJson = layoutToken != null && layoutToken.Type == JTokenType.Object
+                    ? layoutToken.ToString(Newtonsoft.Json.Formatting.Indented)
+                    : null;
+
+                // Persist the normalized camelCase document (pure ASL); layout lives in layout.json.
                 var definitionDoc = new JObject { ["startAt"] = startAt, ["states"] = statesObj };
-                if (payload["canvas"] is JToken canvas && canvas.Type == JTokenType.Object)
-                    definitionDoc["canvas"] = canvas;
                 var definitionJson = definitionDoc.ToString(Newtonsoft.Json.Formatting.None);
-                var (id, created) = _store.SaveFlow(subPath, payload["id"]?.ToString(), name, description, definitionJson);
+                var (id, created) = _store.SaveFlow(subPath, payload["id"]?.ToString(), name, description, definitionJson, layoutJson);
 
                 // Register so the flow is immediately executable (upsert by name — same as POST /api/flows).
                 var definition = new StateMachineDefinition
@@ -286,6 +295,22 @@ namespace StepFunctionsApp.Controllers
                 if (definitionJson == null) return NotFound(new { error = $"Flow '{flowId}' not found" });
 
                 var meta = _store.ListFlows(subPath).FirstOrDefault(f => f.Id == flowId).Meta;
+                var definition = JObject.Parse(definitionJson);
+
+                // Layout is a companion file; legacy flows embedded it in flow.json as 'canvas' —
+                // surface those as layout and strip them from the returned definition.
+                JObject? layout = null;
+                var layoutJson = _store.LoadFlowLayout(subPath, flowId);
+                if (layoutJson != null)
+                {
+                    layout = JObject.Parse(layoutJson);
+                }
+                else if (definition["canvas"] is JObject embeddedCanvas)
+                {
+                    layout = embeddedCanvas;
+                    definition.Remove("canvas");
+                }
+
                 return Ok(new
                 {
                     id = flowId,
@@ -293,7 +318,8 @@ namespace StepFunctionsApp.Controllers
                     description = meta.Description,
                     createdAt = meta.CreatedAt,
                     updatedAt = meta.UpdatedAt,
-                    definition = JObject.Parse(definitionJson)
+                    definition,
+                    layout
                 });
             }
             catch (Exception ex)

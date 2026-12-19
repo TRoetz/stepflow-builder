@@ -1,4 +1,4 @@
-import { useNodeStore, StepNode } from '@stores/useNodeStore';
+import { useNodeStore, StepNode, isUuid, uniqueStateKey } from '@stores/useNodeStore';
 import { useEdgeStore, StepEdge } from '@stores/useEdgeStore';
 import { schemaById } from '@schemas/index';
 import { flowTemplates } from '@schemas/templates';
@@ -286,6 +286,10 @@ export const FlowService = {
             updates.configuration = { ...newNode.data.configuration, ...nodeDef.config };
           }
           updateNodeData(newNode.id, updates);
+          // Keep node id == state key == readable label (naming contract).
+          const desired = uniqueStateKey(nodeDef.label, new Set(useNodeStore.getState().nodes.map((n) => n.id)));
+          useNodeStore.getState().renameNodeId(newNode.id, desired);
+          labelToId.set(nodeDef.label, desired);
         }
 
         startY += 150;
@@ -335,9 +339,16 @@ export const FlowService = {
       const currentNodes = useNodeStore.getState().nodes;
       const newNode = currentNodes[currentNodes.length - 1];
       if (newNode) {
-        stateKeyToNodeId.set(nodeId, newNode.id);
-        
-        useNodeStore.getState().updateNodeData(newNode.id, {
+        // Naming-contract migration: legacy flows carry raw-UUID state keys; re-key to the
+        // saved canvas label (or the key itself when already meaningful) so every compiled
+        // step name stays human-readable.
+        const taken = new Set(useNodeStore.getState().nodes.map((n) => n.id));
+        const desired = uniqueStateKey(isUuid(nodeId) ? (meta?.label ?? nodeId) : nodeId, taken);
+        useNodeStore.getState().renameNodeId(newNode.id, desired);
+        const keyedId = useNodeStore.getState().nodes.find((n) => n.id === desired)?.id ?? desired;
+        stateKeyToNodeId.set(nodeId, keyedId);
+
+        useNodeStore.getState().updateNodeData(keyedId, {
           label: meta?.label ?? nodeId, // Saved canvas label when available, else the ASL state key (e.g. "ValidateOrder")
           configuration: reconstructConfiguration(state),
           description: state.comment,

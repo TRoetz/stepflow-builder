@@ -46,6 +46,10 @@ namespace StepFunctionsApp.Controllers
                     return BadRequest(new { error = "Payload must contain 'states' dictionary (Amazon States Language format)" });
                 }
 
+                // Naming contract: every state key must be a meaningful business name.
+                var namingError = FlowNamingValidator.ValidateStateNames(statesObj.Properties().Select(p => p.Name));
+                if (namingError != null) return BadRequest(new { error = namingError });
+
                 var definition = new StateMachineDefinition
                 {
                     StartAt = payload["startAt"]?.ToString() ?? payload["definition"]?["startAt"]?.ToString() ?? statesObj.Properties().FirstOrDefault()?.Name ?? "",
@@ -355,11 +359,19 @@ namespace StepFunctionsApp.Controllers
                 var project = JObject.Parse(projectContent);
                 var layout = JObject.Parse(layoutContent);
 
+                // stepflow.json is the ASL companion artifact; return it so callers round-trip
+                // definition and layout from two separate files.
+                var stepflowPath = Path.Combine(directoryPath, "stepflow.json");
+                JObject? definition = null;
+                if (System.IO.File.Exists(stepflowPath))
+                    definition = JObject.Parse(await System.IO.File.ReadAllTextAsync(stepflowPath));
+
                 return Ok(new
                 {
                     success = true,
                     name = project["name"]?.ToString() ?? "Loaded Flow",
                     layout = layout,
+                    definition = definition,
                     message = $"Project loaded successfully from: {directoryPath}"
                 });
             }
