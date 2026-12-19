@@ -1,0 +1,56 @@
+{
+  "Comment": "Aquarium demo — supplier invoice: DuckDB computes the line total, above $1000 AP approval is required, the invoice is archived to EAV and forwarded.",
+  "StartAt": "ComputeTotal",
+  "States": {
+    "ComputeTotal": {
+      "Type": "Task",
+      "Comment": "In production the invoice file itself is parsed by a DataExchange profile (dataexchange://); this demo starts from the parsed payload.",
+      "Resource": "transform://query",
+      "Parameters": {
+        "table": "lines",
+        "data.$": "$.lines",
+        "sql": "SELECT SUM(qty * unitPrice) AS total, COUNT(*) AS lineCount FROM lines"
+      },
+      "ResultPath": "$.computed",
+      "Next": "ApprovalCheck"
+    },
+    "ApprovalCheck": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.computed.rows[0].total", "NumericGreaterThan": 1000, "Next": "ApApproval" }
+      ],
+      "Default": "ArchiveInvoice"
+    },
+    "ApApproval": {
+      "Type": "HumanTask",
+      "Task": { "title": "Approve supplier invoice", "assignee": "accounts-payable" },
+      "ResultPath": "$.approval",
+      "Next": "ArchiveInvoice"
+    },
+    "ArchiveInvoice": {
+      "Type": "Task",
+      "Resource": "eav://invoices",
+      "Parameters": {
+        "operation": "write",
+        "values": {
+          "supplier.$": "$.supplier",
+          "invoiceNo.$": "$.invoiceNo",
+          "total.$": "$.computed.rows[0].total",
+          "status": "posted"
+        }
+      },
+      "ResultPath": "$.archive",
+      "Next": "NotifyAp"
+    },
+    "NotifyAp": {
+      "Type": "Task",
+      "Resource": "queue://accounts-payable",
+      "Parameters": {
+        "operation": "send",
+        "body": { "kind": "invoice-posted", "invoiceNo.$": "$.invoiceNo", "total.$": "$.computed.rows[0].total" }
+      },
+      "Next": "Done"
+    },
+    "Done": { "Type": "Succeed" }
+  }
+}

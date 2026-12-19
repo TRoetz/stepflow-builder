@@ -1,0 +1,67 @@
+{
+  "Comment": "Aquarium demo — custom tank build: DuckDB BOM costing, budget guard (Fail), supplier order with lead-time wait, and a Catch that turns a missing delivery confirmation into a chase-up instead of a failure.",
+  "StartAt": "CalcBom",
+  "States": {
+    "CalcBom": {
+      "Type": "Task",
+      "Resource": "transform://query",
+      "Parameters": {
+        "table": "materials",
+        "data.$": "$.bom",
+        "sql": "SELECT SUM(qty * unitCost) AS materialCost FROM materials"
+      },
+      "ResultPath": "$.bomCost",
+      "Next": "BudgetCheck"
+    },
+    "BudgetCheck": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.bomCost.rows[0].materialCost", "NumericGreaterThan": 2500, "Next": "BudgetExceeded" }
+      ],
+      "Default": "OrderMaterials"
+    },
+    "BudgetExceeded": {
+      "Type": "Fail",
+      "Error": "BudgetExceeded",
+      "Cause": "Material cost exceeds the project budget"
+    },
+    "OrderMaterials": {
+      "Type": "Task",
+      "Resource": "queue://supplier-orders",
+      "Parameters": {
+        "operation": "send",
+        "body": { "kind": "material-order", "projectId.$": "$.projectId", "bom.$": "$.bom" }
+      },
+      "ResultPath": "$.order",
+      "Next": "WaitForSupplier"
+    },
+    "WaitForSupplier": {
+      "Type": "Wait",
+      "Comment": "Simulate supplier lead time (demo uses 1s; production would use SecondsPath or a scheduled resume).",
+      "Seconds": 1,
+      "Next": "ConfirmDelivery"
+    },
+    "ConfirmDelivery": {
+      "Type": "Task",
+      "Comment": "Delivery confirmation may be missing — Catch turns it into a follow-up instead of failing the project.",
+      "Resource": "queue://supplier-confirmations",
+      "Parameters": { "operation": "receive", "waitSeconds": 0 },
+      "ResultPath": "$.delivery",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "Next": "ChaseSupplier", "ResultPath": "$.deliveryError" }
+      ],
+      "Next": "ProjectDone"
+    },
+    "ChaseSupplier": {
+      "Type": "Task",
+      "Resource": "queue://supplier-orders",
+      "Parameters": {
+        "operation": "send",
+        "body": { "kind": "chase", "projectId.$": "$.projectId" }
+      },
+      "ResultPath": "$.chaseResult",
+      "Next": "ProjectDone"
+    },
+    "ProjectDone": { "Type": "Succeed" }
+  }
+}

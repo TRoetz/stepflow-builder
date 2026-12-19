@@ -1,0 +1,97 @@
+{
+  "Comment": "Aquarium demo — order processing: SQL credit rule, shipping form capture, human approval above $5000, parallel reservation + picking notice.",
+  "StartAt": "ReceiveOrder",
+  "States": {
+    "ReceiveOrder": {
+      "Type": "Task",
+      "Resource": "queue://orders",
+      "Parameters": { "operation": "receive", "waitSeconds": 5 },
+      "ResultPath": "$.order",
+      "Next": "CreditCheck"
+    },
+    "CreditCheck": {
+      "Type": "Task",
+      "Comment": "SQL rule over the order payload: approve when creditScore >= 600.",
+      "Resource": "rule://CreditCheck",
+      "Parameters": { "creditScore.$": "$.order.body.creditScore" },
+      "ResultPath": "$.credit",
+      "Next": "ApproveOrReject"
+    },
+    "ApproveOrReject": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.credit.Status", "BooleanEquals": false, "Next": "RejectOrder" }
+      ],
+      "Default": "CaptureShipping"
+    },
+    "RejectOrder": {
+      "Type": "Task",
+      "Resource": "queue://orders-rejected",
+      "Parameters": {
+        "operation": "send",
+        "body": { "kind": "rejected", "orderId.$": "$.order.body.orderId", "reason": "credit" }
+      },
+      "End": true
+    },
+    "CaptureShipping": {
+      "Type": "FormCapture",
+      "Comment": "Warehouse captures the shipping details before fulfilment.",
+      "Task": { "formId": "shipping-details" },
+      "ResultPath": "$.shipping",
+      "Next": "ValueCheck"
+    },
+    "ValueCheck": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.order.body.total", "NumericGreaterThan": 5000, "Next": "ApprovalNeeded" }
+      ],
+      "Default": "Fulfil"
+    },
+    "ApprovalNeeded": {
+      "Type": "HumanTask",
+      "Task": { "title": "Approve high-value order", "assignee": "sales-manager" },
+      "ResultPath": "$.approval",
+      "Next": "Fulfil"
+    },
+    "Fulfil": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "ReserveStock",
+          "States": {
+            "ReserveStock": {
+              "Type": "Task",
+              "Resource": "eav://inventory",
+              "Parameters": {
+                "operation": "write",
+                "values": {
+                  "sku.$": "$.order.body.sku",
+                  "orderId.$": "$.order.body.orderId",
+                  "status": "reserved"
+                }
+              },
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "NotifyPicking",
+          "States": {
+            "NotifyPicking": {
+              "Type": "Task",
+              "Resource": "queue://fulfilment",
+              "Parameters": {
+                "operation": "send",
+                "body": { "kind": "pick", "orderId.$": "$.order.body.orderId" }
+              },
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": "$.fulfilment",
+      "Next": "Done"
+    },
+    "Done": { "Type": "Succeed" }
+  }
+}

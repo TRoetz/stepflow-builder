@@ -1,0 +1,38 @@
+{
+  "Comment": "Aquarium demo — duplicate order guard: a redelivered order message (same messageId within the dedup window) is caught and acknowledged instead of being processed twice.",
+  "StartAt": "ReceiveOrder",
+  "States": {
+    "ReceiveOrder": {
+      "Type": "Task",
+      "Resource": "queue://orders",
+      "Parameters": { "operation": "receive", "waitSeconds": 0 },
+      "ResultPath": "$.order",
+      "Catch": [
+        { "ErrorEquals": ["Messaging.DuplicateMessage"], "Next": "AlreadyProcessed", "ResultPath": "$.duplicate" },
+        { "ErrorEquals": ["States.ALL"], "Next": "ReceiveFailed", "ResultPath": "$.error" }
+      ],
+      "Next": "ProcessOrder"
+    },
+    "AlreadyProcessed": {
+      "Type": "Task",
+      "Resource": "internal://echo",
+      "Parameters": { "status": "duplicate-skipped", "errorCode.$": "$.duplicate.Error" },
+      "Next": "Done"
+    },
+    "ReceiveFailed": {
+      "Type": "Fail",
+      "Error": "ReceiveFailed",
+      "Cause": "Queue unavailable"
+    },
+    "ProcessOrder": {
+      "Type": "Task",
+      "Resource": "eav://orders",
+      "Parameters": {
+        "operation": "write",
+        "values": { "orderId.$": "$.order.body.orderId", "status": "processing" }
+      },
+      "Next": "Done"
+    },
+    "Done": { "Type": "Succeed" }
+  }
+}

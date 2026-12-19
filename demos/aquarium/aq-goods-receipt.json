@@ -1,0 +1,79 @@
+{
+  "Comment": "Aquarium demo — goods received: pull a shipment message from the goods-received queue, inspect for damage, quarantine or book stock, then notify the warehouse or raise a supplier claim.",
+  "StartAt": "ReceiveShipment",
+  "States": {
+    "ReceiveShipment": {
+      "Type": "Task",
+      "Comment": "Block up to 5s for a shipment message; retry transient broker failures.",
+      "Resource": "queue://goods-received",
+      "Parameters": { "operation": "receive", "waitSeconds": 5 },
+      "ResultPath": "$.shipment",
+      "Retry": [
+        { "ErrorEquals": ["Messaging.ReceiveFailed", "Messaging.NoMessage"], "IntervalSeconds": 0, "MaxAttempts": 3, "BackoffRate": 2 }
+      ],
+      "Next": "InspectDamage"
+    },
+    "InspectDamage": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.shipment.body.damageReport", "IsPresent": true, "Next": "QuarantineBatch" }
+      ],
+      "Default": "BookIntoStock"
+    },
+    "QuarantineBatch": {
+      "Type": "Task",
+      "Comment": "Damaged shipment: record the batch for the supplier claim.",
+      "Resource": "eav://inventory",
+      "Parameters": {
+        "operation": "write",
+        "values": {
+          "sku.$": "$.shipment.body.sku",
+          "qty.$": "$.shipment.body.qty",
+          "status": "quarantine",
+          "damageReport.$": "$.shipment.body.damageReport"
+        }
+      },
+      "ResultPath": "$.quarantine",
+      "Next": "RaiseSupplierClaim"
+    },
+    "BookIntoStock": {
+      "Type": "Task",
+      "Resource": "eav://inventory",
+      "Parameters": {
+        "operation": "write",
+        "values": {
+          "sku.$": "$.shipment.body.sku",
+          "qty.$": "$.shipment.body.qty",
+          "status": "available"
+        }
+      },
+      "ResultPath": "$.stock",
+      "Next": "NotifyWarehouse"
+    },
+    "RaiseSupplierClaim": {
+      "Type": "Task",
+      "Resource": "queue://supplier-exceptions",
+      "Parameters": {
+        "operation": "send",
+        "body": {
+          "kind": "damage-claim",
+          "sku.$": "$.shipment.body.sku",
+          "damageReport.$": "$.shipment.body.damageReport"
+        }
+      },
+      "ResultPath": "$.claim",
+      "Next": "Done"
+    },
+    "NotifyWarehouse": {
+      "Type": "Task",
+      "Resource": "queue://inventory-updates",
+      "Parameters": {
+        "operation": "send",
+        "body": { "kind": "stock-booked", "sku.$": "$.shipment.body.sku" }
+      },
+      "ResultPath": "$.notice",
+      "Next": "Done"
+    },
+    "Done": { "Type": "Succeed" }
+  }
+}
