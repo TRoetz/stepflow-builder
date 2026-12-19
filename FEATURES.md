@@ -81,7 +81,7 @@ Keys are case-insensitive (the guide standardizes on PascalCase; MCP emits camel
 
 Every state also supports: `comment`, `inputPath`, `outputPath`, `resultPath`, `parameters`, `resultSelector`, and — on Task states — `retry[]` / `catch[]`.
 
-### 3.3 The fourteen resource schemes (Task states)
+### 3.3 The fifteen resource schemes (Task states)
 
 | Scheme | URI form | What it does |
 |---|---|---|
@@ -98,6 +98,7 @@ Every state also supports: `comment`, `inputPath`, `outputPath`, `resultPath`, `
 | `fetch://` | `fetch://<host>?proto=scp\|sftp\|ftp\|xcopy` | Remote file fetch with wildcards (SCP/SFTP/FTP) or local copy (xcopy) |
 | `sql://` | `sql://<connectionString-or-logical-name>` | Local SQLite only; logical names bind per-environment via appsettings `SqlDataSources` (env-var expansion supported), so flows stay portable. SELECT → `{ rows, count }`, other statements → `{ changes }` |
 | `eav://` | `eav://<entityType>` | CRUD on the EAV row store: `read` / `write` / `update` / `patch` / `delete` (§7.1) |
+| `queue://` | `queue://<queueName>` | Receive/send via RabbitMQ (durable quorum queues, manual ack) or Azure Service Bus; at-least-once with windowed duplicate detection (messageId or body hash); receive envelope carries the parsed body + broker properties |
 
 ### 3.4 Payload shaping pipeline
 

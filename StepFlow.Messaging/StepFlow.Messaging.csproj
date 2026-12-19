@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- NuGet packaging: StepFlow.Messaging — broker-agnostic queue receive/send for ASL flows -->
+    <IsPackable>true</IsPackable>
+    <PackageId>StepFlow.Messaging</PackageId>
+    <Version>1.0.0</Version>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Authors>StepFlow Builder</Authors>
+    <Description>Queue messaging component: RabbitMQ (quorum queues, manual ack) and Azure Service Bus providers behind the queue:// resource scheme, with file-backed duplicate detection and at-least-once receive-and-ack delivery semantics.</Description>
+    <PackageTags>stepflow;messaging;queue;rabbitmq;servicebus</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StepFunctionsApp.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.10" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StepFlow.Metadata\StepFlow.Metadata.csproj" />
+  </ItemGroup>
+
+</Project>

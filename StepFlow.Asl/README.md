@@ -1,6 +1,6 @@
 # StepFlow.Asl
 
-The ASL (Amazon States Language dialect) durable workflow engine — the heart of StepFlow. Executes state machines with checkpointing and auto-resume, dispatches every resource scheme (`http(s)://`, `sql://`, `duckdb://`, `jsonata://`, `script://`, `eav://`, `rule://`, `rules://`, `dataexchange://`, `ssh://`, `fetch://`, `internal://`, …), and ships the named-rule catalog, rule engines, human-task gates, durable flow-state persistence (disk or Redis) and BPMN conversion.
+The ASL (Amazon States Language dialect) durable workflow engine — the heart of StepFlow. Executes state machines with checkpointing and auto-resume, dispatches every resource scheme (`http(s)://`, `sql://`, `duckdb://`, `jsonata://`, `script://`, `eav://`, `rule://`, `rules://`, `dataexchange://`, `ssh://`, `fetch://`, `queue://`, `internal://`, …), and ships the named-rule catalog, rule engines, human-task gates, durable flow-state persistence (disk or Redis) and BPMN conversion.
 
 This is the top of the package dependency graph: it references every other StepFlow component, so a single reference gives you the full engine.
 
@@ -21,6 +21,7 @@ Project references (all in this repo):
 - `StepFlow.Eav` — EAV registry/row store for `eav://` resources
 - `StepFlow.Forms` — form definitions + validation (form-capture states)
 - `StepFlow.DataExchange` — pipeline engine for `dataexchange://` resources
+- `StepFlow.Messaging` — `queue://` receive/send (RabbitMQ quorum queues, Azure Service Bus, duplicate detection)
 
 NuGet:
 
@@ -33,14 +34,14 @@ NuGet:
 | `StackExchange.Redis` 3.0.11 | optional Redis flow-state backend |
 | `Microsoft.Data.Sqlite` 10.0.11 | in-memory SQLite database behind the SQL rule engine |
 | `Newtonsoft.Json` 13.0.4 | payload handling everywhere |
-| `Microsoft.Extensions.*` (Configuration, FileProviders, FileSystemGlobbing, Hosting.Abstractions, Http, Logging.Abstractions, Options) — 10.0.5 | DI/hosting abstractions for the services below |
+| `Microsoft.Extensions.*` (Configuration, FileProviders, FileSystemGlobbing, Hosting.Abstractions, Http, Logging.Abstractions, Options) — 10.0.10 | DI/hosting abstractions for the services below |
 
 ## What's inside
 
 | Area | Types |
 |---|---|
 | **Core execution** | `StepFunctionInterpreter` (state machine loop, payload pipeline, retry/catch), `StepFunctionService` (`BackgroundService`: register machines, start/execute/resume executions, recover on boot), `StatesLanguageModels.cs` / `ExecutionModels.cs` (ASL + execution models) |
-| **Resources** | `CompositeResourceInvoker` — dispatches all 14 resource schemes; plus the per-scheme services: `SqlDataSourceResolver`, `ScriptExecutionService`, `JsonataProcessor`, `AiDecisionService`, `SshCommandService` + `SshHostStore`, `FetchRemoteFilesService` |
+| **Resources** | `CompositeResourceInvoker` — dispatches all 15 resource schemes; plus the per-scheme services: `SqlDataSourceResolver`, `ScriptExecutionService`, `JsonataProcessor`, `AiDecisionService`, `SshCommandService` + `SshHostStore`, `FetchRemoteFilesService` |
 | **Rules** | `RuleEngineService` (SQL rules, `rule://<name>`), `MicrosoftRulesEngineService` (`rules://<name>`), and the named-rule subsystem in `Rules/`: `NamedRule`, `INamedRuleStore`, `JsonFileNamedRuleStore` (`rules.json`), `NamedRuleManager` (persist + live-register with engines) |
 | **Human tasks** | `HumanTasks.cs` / `IHumanTaskStore`, `HumanTaskCompletionProviders.cs` — suspend a flow on approval, resume via API or completion provider |
 | **Persistence** | `FlowStateStore.cs`: `IFlowStateStore` + `DiskFlowStateStore` / `RedisFlowStateStore` implementations and `FlowStateOptions` (checkpointing, auto-resume) |

@@ -89,6 +89,20 @@ public class Startup
         services.AddSingleton<AiDecisionService>();
         services.AddSingleton<SshCommandService>();
         services.AddSingleton<FetchRemoteFilesService>();
+        // queue:// messaging — RabbitMQ (quorum queues) + Azure Service Bus providers behind the
+        // shared QueueMessageService; duplicate-detection keys persist to flow-state/queue-dedup.json.
+        services.Configure<MessagingOptions>(_config.GetSection(MessagingOptions.SectionName));
+        services.AddSingleton<QueueDeduplicationStore>(provider =>
+        {
+            var store = new QueueDeduplicationStore(provider.GetRequiredService<ILogger<QueueDeduplicationStore>>());
+            store.Initialize(_config["Messaging:DuplicateDetection:StorePath"] ?? QueueDeduplicationStore.DefaultPath);
+            return store;
+        });
+        services.AddSingleton<RabbitMqQueueProvider>();
+        services.AddSingleton<IMessageQueueProvider>(provider => provider.GetRequiredService<RabbitMqQueueProvider>());
+        services.AddSingleton<AzureServiceBusQueueProvider>();
+        services.AddSingleton<IMessageQueueProvider>(provider => provider.GetRequiredService<AzureServiceBusQueueProvider>());
+        services.AddSingleton<QueueMessageService>();
         services.AddSingleton<IResourceInvoker, CompositeResourceInvoker>();
         // Named rule artifacts — persistent rule catalog (rules.json) + engine sync so
         // sql/ms-rules rules survive restarts and travel inside solution packages.

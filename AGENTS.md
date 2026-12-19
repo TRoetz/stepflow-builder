@@ -13,7 +13,7 @@ Read `SKILL.md` (compact agent operations guide), `FEATURES.md` (capability inve
 3. [Build / run / test commands](#3-build--run--test-commands)
 4. [Repository layout](#4-repository-layout)
 5. [The StepFlow ASL dialect (the DSL)](#5-the-stepflow-asl-dialect-the-dsl)
-6. [Resource schemes — all fourteen](#6-resource-schemes--all-fourteen)
+6. [Resource schemes — all fifteen](#6-resource-schemes--all-fifteen)
 7. [Authoring & executing StepFunctions — recipes](#7-authoring--executing-stepfunctions--recipes)
 8. [Human-in-the-loop: HumanTask & FormCapture](#8-human-in-the-loop-humantask--formcapture)
 9. [Data layer: EAV, contracts, forms](#9-data-layer-eav-contracts-forms)
@@ -142,7 +142,7 @@ stepflow-builder/
 │   ├── StatesLanguageModels.cs    ← ASL model: StateMachineDefinition, StateDefinition, StateType, ChoiceRule, RetryRule, CatchRule
 │   ├── StepFunctionInterpreter.cs ← state execution, payload pipeline, context object (:644), choice ops (:417)
 │   ├── StepFunctionService.cs     ← execution registry, background queue, auto-resume
-│   ├── ResourceInvoker.cs         ← CompositeResourceInvoker — dispatches the 14 resource schemes
+│   ├── ResourceInvoker.cs         ← CompositeResourceInvoker — dispatches the 15 resource schemes
 │   ├── FlowStateStore.cs          ← checkpoint store (disk / SQLite / Redis)
 │   ├── HumanTasks.cs, HumanTaskCompletionProviders.cs
 │   ├── RuleEngineService.cs (sql rules, SQLite), MicrosoftRulesEngineService.cs, JsonataProcessor.cs
@@ -174,7 +174,7 @@ Component packages (NuGet, reusable in other apps): `StepFlow.Asl` (references e
 
 ## 5. The StepFlow ASL dialect (the DSL)
 
-This is the language you author StepFunctions in. It is **Amazon States Language with extensions**: the ten core state semantics match ASL, plus two custom state types (`HumanTask`, `FormCapture`) and fourteen self-hosted resource schemes that replace AWS service integrations.
+This is the language you author StepFunctions in. It is **Amazon States Language with extensions**: the ten core state semantics match ASL, plus two custom state types (`HumanTask`, `FormCapture`) and fifteen self-hosted resource schemes that replace AWS service integrations.
 
 ### 5.1 Flow definition envelope
 
@@ -308,7 +308,7 @@ Catch: first matching catcher wins; `ResultPath` optional (omit → error info r
 | `States.NoChoiceMatched` | No choice rule matched and no `Default` |
 | `States.BranchFailed` | A parallel branch failed |
 
-Plus per-scheme codes (`Ssh.*`, `Fetch.*` — §6) and `{ "error": "..." }` JSON from MCP tools (never exceptions).
+Plus per-scheme codes (`Ssh.*`, `Fetch.*`, `Messaging.*` — §6) and `{ "error": "..." }` JSON from MCP tools (never exceptions).
 
 ### 5.8 Durability & recovery
 
@@ -320,7 +320,7 @@ Plus per-scheme codes (`Ssh.*`, `Fetch.*` — §6) and `{ "error": "..." }` JSON
 
 ---
 
-## 6. Resource schemes — all fourteen
+## 6. Resource schemes — all fifteen
 
 `CompositeResourceInvoker.InvokeAsync` (`StepFlow.Asl/ResourceInvoker.cs`) dispatches on the `resource` URI scheme:
 
@@ -339,6 +339,7 @@ Plus per-scheme codes (`Ssh.*`, `Fetch.*` — §6) and `{ "error": "..." }` JSON
 | 12 | `fetch://` | `fetch://<hostName>?proto=scp\|sftp\|ftp\|xcopy` | `{ sourcePath, destDir, timeoutSeconds? }` (default 120s); wildcards `*`/`?` (not on SCP) | `{ host, protocol, files: [{remotePath, localPath, sizeBytes}], fileCount, durationMs }`. Errors: `Fetch.HostNotFound`, `Fetch.UnsupportedProtocol`, `Fetch.NoSource`, `Fetch.NoDest`, `Fetch.GlobUnsupported`, `Fetch.MissingShare`, `Fetch.UnsupportedOs`, `Fetch.Timeout`, `Fetch.DownloadFailed` |
 | 13 | `sql://` | `sql://<connectionString-or-logical-name>` | `{ query }` **required**. Local SQLite only (absolute/relative path, `file:` URI, or `Data Source=<path>`); remote connection strings fail explicitly | SELECT/WITH → `{ rows: [...], count }`; other statements → `{ changes: n }`. **Logical names**: non-file arguments resolve via appsettings `SqlDataSources` (`"fees": "fees.db"`, env vars `%VAR%`/`${VAR}` expand) so flows stay portable; literal paths win when the file exists. **No `@param` binding, no `{{node.field}}` interpolation** — wire dynamic values upstream via JSONata/`.$` |
 | 14 | `eav://` | `eav://<entityType>` | `{ operation?, values?, rowKeyId? }` — `read` (default) / `write` / `update` / `patch` / `delete` | `read` → bare JArray of rows (append order); `write` (explicit `values` or `"values.$": "$"`) → `{ count }`; `update`/`patch` (need `rowKeyId`) → `{ updated\|patched: true }`; `delete` → `{ removed: true }` (§9.1) |
+| 15 | `queue://` | `queue://<queueName>` | **receive** (default): `{ waitSeconds? }` (0–3600, clamped). **send**: `{ operation: "send", body, messageId?, contentType?, properties? }` — simple mode: any other fields become the message body | receive → envelope `{ provider, queue, messageId, contentType, properties, receivedAtUtc, body }` (`body` = parsed JSON, or raw text for non-JSON content types); send → `{ provider, queue, operation, messageId, contentType, sentAtUtc }`. RabbitMQ: engine-created queues are durable **quorum** queues (`x-queue-type=quorum`); existing queues are never redeclared (passive check first, so classic/pre-created queues keep working). At-least-once: messages are acked only after the flow processes them; **duplicate detection** keys on messageId (else SHA-256 of the body) within `Messaging:DuplicateDetection:WindowSeconds` — a duplicate errors `Messaging.DuplicateMessage`, or returns `{ duplicate: true, skipped: true }` when `OnDuplicate: "skip"`. Broker binding: appsettings `Messaging:` (`Provider` `rabbitmq`/`servicebus`, per-queue overrides under `Queues`, `%ENV%`/`${ENV}` password expansion). Empty queue after the wait → `Messaging.NoMessage` (Catch it to poll on a schedule); unknown queue on receive → `Messaging.QueueNotFound`; malformed JSON body → consumed without requeue + `Messaging.MessageParseFailed` |
 
 ---
 

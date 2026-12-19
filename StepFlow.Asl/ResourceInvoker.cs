@@ -37,6 +37,7 @@ namespace StepFunctionsApp.StepFunctions
         private readonly SshCommandService _sshCommands;
         private readonly FetchRemoteFilesService _fetchFiles;
         private readonly EavRowStore _eavRows;
+        private readonly QueueMessageService _queueMessages;
         private readonly ILogger<CompositeResourceInvoker> _logger;
         private readonly string _callbackBaseUrl; // Base URL of this app's own REST API (tool:// + ai://ask callbacks)
         private readonly IReadOnlyDictionary<string, string>? _sqlDataSources; // Logical sql:// datasource names -> file paths (appsettings SqlDataSources)
@@ -53,6 +54,7 @@ namespace StepFunctionsApp.StepFunctions
             SshCommandService sshCommands,
             FetchRemoteFilesService fetchFiles,
             EavRowStore eavRows,
+            QueueMessageService queueMessages,
             IConfiguration configuration,
             ILogger<CompositeResourceInvoker> logger)
         {
@@ -70,6 +72,7 @@ namespace StepFunctionsApp.StepFunctions
             _sshCommands = sshCommands;
             _fetchFiles = fetchFiles;
             _eavRows = eavRows;
+            _queueMessages = queueMessages;
             _logger = logger;
             var explicitCallbackBase = configuration["Callback:BaseUrl"];
             _callbackBaseUrl = !string.IsNullOrWhiteSpace(explicitCallbackBase)
@@ -128,6 +131,10 @@ namespace StepFunctionsApp.StepFunctions
             // EAV row store CRUD: eav://<entityType> (read/write/update/patch/delete on eav-data/{domain}.json)
             if (resource.StartsWith("eav://"))
                 return await HandleEavAsync(resource, input, ct);
+
+            // Queue messaging: queue://<queueName> (receive/send via RabbitMQ or Azure Service Bus)
+            if (resource.StartsWith("queue://"))
+                return await _queueMessages.ExecuteAsync(resource["queue://".Length..].Trim('/'), input, ct);
 
             throw new StepEngineException("States.TaskFailed", $"Unknown resource scheme: {resource}");
         }

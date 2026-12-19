@@ -175,7 +175,7 @@ Built-in error codes and semantics: UserManual §7.
 
 ## 4. Resource schemes (Task states)
 
-`CompositeResourceInvoker.InvokeAsync` (`StepFlow.Asl/ResourceInvoker.cs`) dispatches on the `resource` URI scheme — the complete set of fourteen:
+`CompositeResourceInvoker.InvokeAsync` (`StepFlow.Asl/ResourceInvoker.cs`) dispatches on the `resource` URI scheme — the complete set of fifteen:
 
 | # | Scheme | URI form | Behavior |
 |---|---|---|---|
@@ -192,6 +192,7 @@ Built-in error codes and semantics: UserManual §7.
 | 12 | `fetch://` | `fetch://<hostName>?proto=scp\|sftp\|ftp\|xcopy` | Remote file fetch with wildcards (SCP: none); input `sourcePath`, `destDir`, `timeoutSeconds` (default 120) |
 | 13 | `sql://` | `sql://<connectionString>` | Local SQLite file only (absolute/CWD-relative path, `file:` URI, or `Data Source=<path>`); remote connection strings fail with an explicit error. **Logical names**: if the argument is not an existing file it is looked up in appsettings `SqlDataSources` (`"fees": "fees.db"`) — env vars `%VAR%`/`${VAR}` expand, so each environment binds its own path while flows stay portable (see §12). Input `{ query }` required; SELECT/WITH → `{ rows: [...], count }`, any other statement → `{ changes: n }`. No `@param` binding or `{{node.field}}` interpolation (UI-only) — wire dynamic values upstream via JSONata/`.$` |
 | 14 | `eav://` | `eav://<entityType>` | CRUD on the file-based EAV row store (`eav-data/{domain}.json`). Input `{ operation?, values?, rowKeyId? }`: `read` (default) → bare JArray of rows in append order; `write` (explicit `values`, or upstream output via `"values.$": "$"`) → `{ count: n }`; `update`/`patch` (need `rowKeyId`) → `{ updated\|patched: true }`; `delete` → `{ removed: true }` |
+| 15 | `queue://` | `queue://<queueName>` | Queue receive/send via RabbitMQ (default) or Azure Service Bus (`Messaging:` appsettings, per-queue overrides under `Messaging:Queues`). **receive** (default): `{ waitSeconds? }` → envelope `{ provider, queue, messageId, contentType, properties, receivedAtUtc, body }` (body parsed as JSON for json content types, else text); empty queue → `Messaging.NoMessage` (Catch to poll). **send**: `{ operation: "send", body, messageId?, contentType?, properties? }` (simple mode: other fields become the body) → `{ provider, queue, operation, messageId, contentType, sentAtUtc }`. Engine-created RabbitMQ queues are durable quorum queues; existing queues are never redeclared. At-least-once + windowed duplicate detection (messageId, else SHA-256 of body): duplicate → `Messaging.DuplicateMessage` or `{ duplicate: true, skipped: true }` when `OnDuplicate: "skip"` |
 
 ## 5. Human tasks
 
