@@ -363,6 +363,7 @@ namespace StepFunctionsApp.StepFunctions
         private JToken ExecutePassState(StateDefinition state, JToken input, string queryLanguage)
         {
             var effectiveInput = ApplyInputPath(state, input, queryLanguage);
+            effectiveInput = ApplyParameters(state, effectiveInput, input, null, queryLanguage); // ASL: Pass supports Parameters (null execution is safe — ResultSelector already passes null)
             var result = state.Result ?? effectiveInput;
             result = ApplyResultSelector(state, result, queryLanguage);
             var output = ApplyResultPath(state, input, result, queryLanguage);

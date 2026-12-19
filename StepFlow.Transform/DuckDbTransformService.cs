@@ -427,12 +427,28 @@ namespace StepFunctionsApp.StepFunctions
                 {
                     var value = reader.GetValue(i);
                     // SQL NULL is stored as a real null; rows are serialized via Json.NET, which maps it to JSON null.
-                    row[reader.GetName(i)] = value == DBNull.Value ? null! : value;
+                    row[reader.GetName(i)] = value == DBNull.Value ? null! : NormalizeValue(value);
                 }
                 rows.Add(row);
             }
             return rows;
         }
+
+        /// <summary>
+        /// DuckDB's .NET mapping can hand back CLR types Json.NET serializes fine but that are not
+        /// IConvertible (HUGEINT → BigInteger, DATE → DateOnly), which breaks JValue.Value&lt;T&gt;()
+        /// round-trips downstream (e.g. Choice numeric comparisons fail with "Object must implement
+        /// IConvertible"). Narrow them to JSON-native primitives at the source so every consumer —
+        /// ASL templates, Choice rules, REST responses — sees plain long/double/string values.
+        /// </summary>
+        private static object? NormalizeValue(object value) => value switch
+        {
+            System.Numerics.BigInteger bigInt when bigInt >= long.MinValue && bigInt <= long.MaxValue => (long)bigInt,
+            System.Numerics.BigInteger bigInt => double.Parse(bigInt.ToString(System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture),
+            DateOnly date => date.ToDateTime(new TimeOnly(0, 0)),
+            TimeOnly time => time.ToString("HH:mm:ss.fff"),
+            _ => value,
+        };
 
         private string EscapeSingleQuotes(string input) => input.Replace("'", "''");
 

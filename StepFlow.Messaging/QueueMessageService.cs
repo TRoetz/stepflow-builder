@@ -25,7 +25,7 @@ namespace StepFunctionsApp.StepFunctions
         /// <summary>Input fields that configure the operation itself and never become part of a simple-mode send body.</summary>
         private static readonly HashSet<string> ControlFields = new(StringComparer.OrdinalIgnoreCase)
         {
-            "operation", "body", "messageId", "contentType", "properties", "waitSeconds",
+            "operation", "queue", "body", "messageId", "contentType", "properties", "waitSeconds",
         };
 
         private readonly IReadOnlyDictionary<string, IMessageQueueProvider> _providers;
